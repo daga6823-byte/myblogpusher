@@ -265,9 +265,19 @@ async function selectTemplate(template) {
 		const result = await response.json();
 
 		selectedTemplate = template;
-		selectedTemplateSettings =
-			await fetchArticleTemplateSettings(template.templateId);
 
+		// 記事用設定を取得し、選択したマスターテンプレートとのID一致を確認する。
+		const articleSettings = await fetchArticleTemplateSettings(
+			template.templateId
+		);
+
+		selectedTemplateSettings =
+			articleSettings?.templateId != null
+				&& Number(articleSettings.templateId) === Number(template.templateId)
+				? articleSettings
+				: null;
+
+		// マスターのレイアウトを復元し、一致した記事用設定だけを適用する。
 		renderTemplatePreview(
 			result,
 			selectedTemplateSettings,
