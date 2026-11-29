@@ -27,23 +27,24 @@ function saveWorkspace() {
 		hugoPath: document.getElementById('categorySelect').value || null
 	};
 
-	workspaceSavePromise = fetch('/article/workspace/save', {
-
-		method: 'POST',
-
-		headers: {
-
-			'Content-Type': 'application/json'
-
-		},
-
-		body: JSON.stringify(data)
-
-	}).catch(err => {
-
-		console.error(err);
-
-	});
+	workspaceSavePromise = workspaceSavePromise
+		.catch(() => { })
+		.then(() => fetch('/article/workspace/save', {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json'
+			},
+			body: JSON.stringify(data)
+		}))
+		.then(response => {
+			if (!response.ok) {
+				throw new Error(`ワークスペース保存失敗: ${response.status}`);
+			}
+		})
+		.catch(err => {
+			console.error(err);
+			throw err;
+		});
 
 	return workspaceSavePromise;
 }
