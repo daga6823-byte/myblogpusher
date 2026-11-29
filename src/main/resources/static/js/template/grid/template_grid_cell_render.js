@@ -159,8 +159,6 @@ export function createCellFromData(cellData, enableSelection = true) {
 	const rowSpan = Number(cellData.rowSpan ?? 1);
 	const columnSpan = Number(cellData.columnSpan ?? 1);
 
-	cell.dataset.rowSpan = rowSpan;
-
 	// 記事編集画面では編集操作用のイベントを登録しない。
 	const cell = enableSelection
 		? createCell(row, column)
@@ -168,7 +166,7 @@ export function createCellFromData(cellData, enableSelection = true) {
 
 	cell.dataset.row = row;
 	cell.dataset.column = column;
-	cell.dataset.cellId = cellData.id;
+	cell.dataset.cellId = cellData.cellId;
 	cell.dataset.cellType = cellData.cellType;
 	cell.dataset.rowSpan = rowSpan;
 	cell.dataset.imageAssetId = cellData.imageAssetId ?? "";
