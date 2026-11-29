@@ -1,60 +1,99 @@
 /**
  * template_grid_tracks.js
  *
- * グリッドの現在の行高・列幅の取得を担当する。
+ * グリッドの行高・列幅の取得を担当する。
+ *
+ * 行高は親グリッドから取得し、
+ * 列幅は指定された行の行グリッドから取得する。
  */
 import { templateState } from "../template_state.js";
 
 /**
- * グリッドの現在の行高・列幅を取得する。
+ * グリッドのトラックサイズを取得する。
  *
- * ブラウザが計算した実際の表示サイズを使用する。
+ * @param {number|null} rowNumber 列幅を取得する対象行番号
+ * @returns {Object} 行高・列幅・余白情報
  */
-export function getGridTrackSizes() {
+export function getGridTrackSizes(rowNumber = null) {
 
 	const grid = templateState.grid;
 
 	if (!grid) {
+
 		throw new Error("グリッドが見つかりません。");
+
 	}
 
-	const style = getComputedStyle(grid);
-
-	/**
-	 * 計算済みのトラックサイズを取得する。
-	 *
-	 * getComputedStyle() の結果は、
-	 * ブラウザによって計算された px 単位の値として取得する。
-	 */
 	const parseTrackSizes = value => {
 
 		const tracks = value.trim().split(/\s+/);
 
-		const sizes = tracks.map(track => {
+		return tracks.map(track => {
 
 			if (!/^-?(?:\d+\.?\d*|\.\d+)px$/.test(track)) {
+
 				throw new Error(
 					`グリッドのトラックサイズが不正です: ${track}`
 				);
+
 			}
 
 			return parseFloat(track);
 
 		});
 
-		return sizes;
-
 	};
 
-	const columns = parseTrackSizes(style.gridTemplateColumns);
+	// 行高は親グリッドから取得する。
+	const gridStyle = getComputedStyle(grid);
 
-	const rows = parseTrackSizes(style.gridTemplateRows);
+	const rows = parseTrackSizes(gridStyle.gridTemplateRows);
 
-	if (
-		columns.length !== templateState.columnCount ||
-		rows.length !== templateState.rowCount
-	) {
-		throw new Error("グリッドの行・列サイズを正しく取得できません。");
+	if (rows.length !== templateState.rowCount) {
+
+		throw new Error(
+			"グリッドの行サイズを正しく取得できません。"
+		);
+
+	}
+
+	let columns = [];
+
+	let columnGap = 0;
+
+	// 列幅は指定された行のグリッドから取得する。
+	if (rowNumber !== null) {
+
+		const rowGrid = grid.querySelector(
+			`.template-grid-row[data-row-number="${Number(rowNumber)}"]`
+		);
+
+		if (!rowGrid) {
+
+			throw new Error("列幅の取得対象行が見つかりません。");
+
+		}
+
+		const rowStyle = getComputedStyle(rowGrid);
+
+		columns = parseTrackSizes(rowStyle.gridTemplateColumns);
+
+		const expectedCount =
+			templateState.columnCountsByRow?.[Number(rowNumber)];
+
+		if (
+			expectedCount === undefined
+			|| columns.length !== expectedCount
+		) {
+
+			throw new Error(
+				"グリッドの列サイズを正しく取得できません。"
+			);
+
+		}
+
+		columnGap = parseFloat(rowStyle.columnGap) || 0;
+
 	}
 
 	return {
@@ -63,13 +102,13 @@ export function getGridTrackSizes() {
 
 		rows,
 
-		columnGap: parseFloat(style.columnGap) || 0,
+		columnGap,
 
-		rowGap: parseFloat(style.rowGap) || 0,
+		rowGap: parseFloat(gridStyle.rowGap) || 0,
 
-		paddingLeft: parseFloat(style.paddingLeft) || 0,
+		paddingLeft: parseFloat(gridStyle.paddingLeft) || 0,
 
-		paddingTop: parseFloat(style.paddingTop) || 0
+		paddingTop: parseFloat(gridStyle.paddingTop) || 0
 
 	};
 

@@ -1,3 +1,4 @@
+
 /**
  * template_grid_resize.js
  *
@@ -14,11 +15,13 @@ import { saveGridTrackSizes } from "./template_grid_resize_save.js";
 /**
  * サイズ変更を開始する。
  *
+ * 列幅変更は対象行のグリッドを操作する。
+ * 行高変更は親グリッドを操作する。
+ *
  * 内部境界は隣接2トラックを調整し、
  * 外周は対象トラックだけを調整する。
  */
 export function startGridResize(event, onSizeChanged) {
-
 	event.preventDefault();
 	event.stopPropagation();
 
@@ -27,13 +30,33 @@ export function startGridResize(event, onSizeChanged) {
 	const index = Number(handle.dataset.resizeIndex);
 	const edge = handle.dataset.resizeEdge || null;
 
+	const rowNumber = type === "column"
+		? Number(handle.dataset.rowNumber)
+		: null;
+
 	const grid = templateState.grid;
 
-	// ドラッグ失敗・キャンセル時に戻すため、グリッド本体のサイズを保持する。
-	const originalGridWidth = grid.style.width;
-	const originalGridHeight = grid.style.height;
+	if (!grid) {
+		return;
+	}
 
-	const sizes = getGridTrackSizes();
+	// 列幅変更の場合は対象行のグリッドを取得する。
+	const targetGrid = type === "column"
+		? grid.querySelector(
+			`.template-grid-row[data-row-number="${rowNumber}"]`
+		)
+		: grid;
+
+	if (!targetGrid) {
+		return;
+	}
+
+	const originalGridWidth = targetGrid.style.width;
+	const originalGridHeight = targetGrid.style.height;
+
+	const sizes = type === "column"
+		? getGridTrackSizes(rowNumber)
+		: getGridTrackSizes();
 
 	const originalSizes = type === "column"
 		? [...sizes.columns]
@@ -68,6 +91,7 @@ export function startGridResize(event, onSizeChanged) {
 	}
 
 	const originalFirstSize = originalSizes[index];
+
 	const originalSecondSize = isOuter
 		? null
 		: originalSizes[index + 1];
@@ -92,12 +116,9 @@ export function startGridResize(event, onSizeChanged) {
 	 * ドラッグ位置からサイズを計算する。
 	 */
 	const calculateSizes = currentPosition => {
-
 		const difference = currentPosition - startPosition;
 
 		if (isOuter) {
-
-			// 左端・上端は逆方向、右端・下端は同方向に変化する。
 			const direction = edge === "start" ? -1 : 1;
 
 			newOuterSize = Math.max(
@@ -120,19 +141,15 @@ export function startGridResize(event, onSizeChanged) {
 	};
 
 	/**
-	 * 現在のサイズをグリッドに反映する。
+	 * 現在のサイズを対象グリッドに反映する。
 	 */
 	const applySizes = () => {
-
 		const definitions = originalSizes.map(
 			(size, trackIndex) => {
-
 				if (isOuter) {
-
 					return trackIndex === index
 						? `${newOuterSize}px`
 						: `${size}px`;
-
 				}
 
 				if (trackIndex === index) {
@@ -144,97 +161,83 @@ export function startGridResize(event, onSizeChanged) {
 				}
 
 				return `${size}px`;
-
 			}
 		);
 
 		if (type === "column") {
-
-			grid.style.gridTemplateColumns = definitions.join(" ");
-
+			targetGrid.style.gridTemplateColumns =
+				definitions.join(" ");
 		} else {
-
-			grid.style.gridTemplateRows = definitions.join(" ");
-
+			targetGrid.style.gridTemplateRows =
+				definitions.join(" ");
 		}
 
-		// 外周操作では、トラックの合計サイズにグリッド本体も追従させる。
 		if (isOuter) {
-
-			const computedStyle = getComputedStyle(grid);
+			const computedStyle = getComputedStyle(targetGrid);
 
 			const totalTrackSize = originalSizes.reduce(
 				(total, size, trackIndex) => {
-
-					if (trackIndex === index) {
-						return total + newOuterSize;
-					}
-
-					return total + size;
-
+					return total + (
+						trackIndex === index
+							? newOuterSize
+							: size
+					);
 				},
 				0
 			);
 
 			if (type === "column") {
-
 				const extraWidth =
 					(parseFloat(computedStyle.paddingLeft) || 0)
 					+ (parseFloat(computedStyle.paddingRight) || 0)
 					+ (parseFloat(computedStyle.borderLeftWidth) || 0)
 					+ (parseFloat(computedStyle.borderRightWidth) || 0);
 
-				grid.style.width = `${totalTrackSize + extraWidth}px`;
-
+				targetGrid.style.width =
+					`${totalTrackSize + extraWidth}px`;
 			} else {
-
 				const extraHeight =
 					(parseFloat(computedStyle.paddingTop) || 0)
 					+ (parseFloat(computedStyle.paddingBottom) || 0)
 					+ (parseFloat(computedStyle.borderTopWidth) || 0)
 					+ (parseFloat(computedStyle.borderBottomWidth) || 0);
 
-				grid.style.height = `${totalTrackSize + extraHeight}px`;
-
+				targetGrid.style.height =
+					`${totalTrackSize + extraHeight}px`;
 			}
 		}
 
 		onSizeChanged();
-
 	};
 
 	/**
 	 * ドラッグ開始時のサイズに戻す。
 	 */
 	const restoreOriginalSize = () => {
-
-		const definitions = originalSizes.map(size => `${size}px`);
+		const definitions = originalSizes.map(
+			size => `${size}px`
+		);
 
 		if (type === "column") {
-
-			grid.style.gridTemplateColumns = definitions.join(" ");
-			grid.style.width = originalGridWidth;
-
+			targetGrid.style.gridTemplateColumns =
+				definitions.join(" ");
+			targetGrid.style.width = originalGridWidth;
 		} else {
-
-			grid.style.gridTemplateRows = definitions.join(" ");
-			grid.style.height = originalGridHeight;
-
+			targetGrid.style.gridTemplateRows =
+				definitions.join(" ");
+			targetGrid.style.height = originalGridHeight;
 		}
 
 		onSizeChanged();
-
 	};
 
 	const removePointerEvents = () => {
-
 		handle.removeEventListener("pointermove", onPointerMove);
 		handle.removeEventListener("pointerup", onPointerUp);
 		handle.removeEventListener("pointercancel", onPointerCancel);
 	};
 
 	const onPointerMove = moveEvent => {
-
 		if (moveEvent.pointerId !== pointerId) {
 			return;
 		}
@@ -248,7 +251,6 @@ export function startGridResize(event, onSizeChanged) {
 	};
 
 	const onPointerUp = async upEvent => {
-
 		if (upEvent.pointerId !== pointerId) {
 			return;
 		}
@@ -263,10 +265,7 @@ export function startGridResize(event, onSizeChanged) {
 		applySizes();
 
 		try {
-
 			if (isOuter) {
-
-				// 既存APIに渡す隣接2トラックの位置を決める。
 				const saveIndex = edge === "start"
 					? 0
 					: originalSizes.length - 2;
@@ -283,28 +282,25 @@ export function startGridResize(event, onSizeChanged) {
 					type,
 					saveIndex,
 					firstSize / 5,
-					secondSize / 5
+					secondSize / 5,
+					rowNumber
 				);
-
 			} else {
-
 				await saveGridTrackSizes(
 					type,
 					index,
 					newFirstSize / 5,
-					newSecondSize / 5
+					newSecondSize / 5,
+					rowNumber
 				);
 			}
-
 		} catch (error) {
-
 			restoreOriginalSize();
 			alert(error.message);
 		}
 	};
 
 	const onPointerCancel = cancelEvent => {
-
 		if (cancelEvent.pointerId !== pointerId) {
 			return;
 		}

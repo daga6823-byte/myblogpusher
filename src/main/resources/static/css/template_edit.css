@@ -368,7 +368,36 @@
 	display: none;
 }
 
-.template-preview-grid > .template-cell,
-.template-article-grid > .template-cell {
+.template-preview-grid>.template-cell,
+.template-article-grid>.template-cell {
 	border: none;
+}
+
+/* 行ごとの列構造を持つグリッド */
+.template-grid-row {
+	position: relative;
+	grid-column: 1;
+	min-width: 0;
+	min-height: 0;
+	height: 100%;
+	box-sizing: border-box;
+}
+
+/* 行グリッド内のセル */
+.template-grid-row>.template-cell {
+	min-width: 0;
+	min-height: 0;
+	box-sizing: border-box;
+}
+
+/* 行をまたぐ結合セル */
+
+.template-grid>.template-cell {
+
+	position: absolute;
+
+	box-sizing: border-box;
+
+	z-index: 2;
+
 }

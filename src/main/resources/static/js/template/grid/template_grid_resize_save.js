@@ -21,7 +21,8 @@ export async function saveGridTrackSizes(
 	type,
 	index,
 	firstSize,
-	secondSize
+	secondSize,
+	rowNumber = null
 ) {
 
 	const isColumn = type === "column";
@@ -30,6 +31,10 @@ export async function saveGridTrackSizes(
 	const fallbackKey = isColumn ? "columns" : "rows";
 
 	const grid = templateState.grid;
+
+	if (isColumn && (!Number.isInteger(Number(rowNumber)) || Number(rowNumber) < 1)) {
+		throw new Error("列幅の保存対象行が不正です。");
+	}
 
 	const items = JSON.parse(
 		grid.dataset[dataKey]
@@ -41,17 +46,14 @@ export async function saveGridTrackSizes(
 	const secondNumber = index + 2;
 
 	const getItem = number => {
-
 		return items.find(item => {
+			if (isColumn) {
+				return Number(item.rowNumber) === Number(rowNumber)
+					&& Number(item.columnNumber) === number;
+			}
 
-			const itemNumber = isColumn
-				? item.columnNumber
-				: item.rowNumber;
-
-			return Number(itemNumber) === number;
-
+			return Number(item.rowNumber) === number;
 		});
-
 	};
 
 	const firstItem = getItem(firstNumber);
@@ -67,6 +69,7 @@ export async function saveGridTrackSizes(
 
 	const payload = isColumn
 		? {
+			rowNumber: Number(rowNumber),
 			firstColumnNumber: firstNumber,
 			firstWidth: String(firstSize),
 			secondColumnNumber: secondNumber,
