@@ -1,15 +1,16 @@
-
 /**
  * テンプレートセルの選択管理を担当する。
  *
  * 通常クリックによる単一選択と、
  * Ctrl / Commandクリックによる複数選択を管理する。
+ *
+ * 選択セルの装飾値、行高・列幅、セル内容を編集欄へ反映する。
+ *
+ * セル種類の変更・内容のDB保存は template_cell_type.js に委譲する。
  */
 import { templateState } from "./template_state.js";
 
 import { restoreCellStyle } from "../facade/template_cell_style_facade.js";
-
-import { changeCellType } from "./template_cell_type.js";
 
 /**
  * 選択セルが属する行高・列幅をツールバーへ反映する。
@@ -108,41 +109,6 @@ function restoreSelectedCellContent(cell) {
 			cell.textContent.replace(/^\{\{|\}\}$/g, "").trim();
 	}
 }
-
-/**
- * 編集欄の更新ボタンを登録する。
- */
-document.addEventListener("DOMContentLoaded", () => {
-	document.getElementById("updateCellContentButton")
-		?.addEventListener("click", () => {
-			const cell = templateState.selectedCell;
-
-			if (!cell) {
-				alert("編集するセルを選択してください。");
-				return;
-			}
-
-			if (cell.dataset.cellType === "TEXT") {
-				changeCellType("TEXT", {
-					cellContent:
-						document.getElementById("cellTextContent").value
-				});
-
-			} else if (cell.dataset.cellType === "VARIABLE") {
-				const variableName =
-					document.getElementById("cellVariableName").value;
-
-				if (!/^[a-zA-Z][a-zA-Z0-9_]*$/.test(variableName)) {
-					alert("変数名は半角英数字とアンダースコアで指定してください。");
-					return;
-				}
-
-				changeCellType("VARIABLE", {
-					variableName
-				});
-			}
-		});
-});
 
 /**
  * セル選択を切り替える。

@@ -1,9 +1,13 @@
-
 /**
  * テンプレートセルの種類と内容の管理を担当する。
  *
  * TEXT・VARIABLE・EMPTY・IMAGE の設定とDB保存、
  * 保存後のセル表示更新を行う。
+ *
+ * セル種類変更ボタンと内容更新ボタンのイベント登録も担当する。
+ *
+ * セル選択状態は template_cell_selection.js の templateState を参照する。
+ * API通信は template_api.js に委譲する。
  */
 import { templateState } from "./template_state.js";
 import { callLayoutApi } from "./template_api.js";
@@ -221,11 +225,26 @@ function setEmptyCell() {
 }
 
 /**
- * セル種類変更ボタンを登録する。
+ * セル種類変更・内容更新ボタンのイベントを登録する。
  */
 document.addEventListener("DOMContentLoaded", () => {
+
+	// 固定テキストセルの編集欄を表示する。
+	document.getElementById("addTextCellButton")
+		?.addEventListener("click", setTextCell);
+
+	// 変数セルの編集欄を表示する。
+	document.getElementById("addVariableCellButton")
+		?.addEventListener("click", setVariableCell);
+
+	// 空白セルへ変更してDBに保存する。
+	document.getElementById("addEmptyCellButton")
+		?.addEventListener("click", setEmptyCell);
+
+	// 選択セルの内容を更新する。
 	document.getElementById("updateCellContentButton")
 		?.addEventListener("click", async () => {
+
 			const cell = templateState.selectedCell;
 
 			if (!cell) {
@@ -240,12 +259,14 @@ document.addEventListener("DOMContentLoaded", () => {
 				document.getElementById("cellVariableEditor");
 
 			if (!textEditor.hidden) {
+
 				await changeCellType("TEXT", {
 					cellContent:
 						document.getElementById("cellTextContent").value
 				});
 
 			} else if (!variableEditor.hidden) {
+
 				const variableName =
 					document.getElementById("cellVariableName").value;
 
