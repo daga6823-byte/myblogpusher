@@ -1,0 +1,47 @@
+/*
+ * publish_preview.css
+ * 投稿前確認画面専用の表示調整
+ */
+
+
+/* テンプレート全体 */
+#articleContentPreview .template-preview-grid {
+	padding: 0;
+	border: none;
+	background-color: transparent;
+	box-sizing: border-box;
+}
+
+/* 編集用グリッド線を非表示 */
+#articleContentPreview .template-preview-grid::before {
+	display: none;
+}
+
+/* セルの編集用境界線・選択表示を解除 */
+#articleContentPreview .template-preview-grid .template-cell {
+	border: none;
+	outline: none;
+	cursor: default;
+	box-sizing: border-box;
+}
+
+/* 空白セルの文字を非表示 */
+#articleContentPreview .template-preview-grid .template-cell.empty {
+	color: transparent;
+	background-color: transparent;
+}
+
+/* 編集用選択状態を解除 */
+#articleContentPreview .template-preview-grid .template-cell.selected {
+	outline: none;
+}
+
+/* IMAGEセル内の画像 */
+#articleContentPreview .template-preview-grid .template-cell.image img {
+
+	display: block;
+	max-width: 100%;
+	max-height: 100%;
+	object-fit: contain;
+
+}
