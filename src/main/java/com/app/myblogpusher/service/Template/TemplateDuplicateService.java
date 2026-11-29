@@ -110,7 +110,7 @@ public class TemplateDuplicateService {
 
 		// 列を複製
 		List<TemplateColumnEntity> sourceColumns = templateColumnRepository
-				.findByTemplateIdOrderByColumnNumberAsc(templateId);
+		        .findByTemplateIdOrderByRowNumberAscColumnNumberAsc(templateId);
 
 		List<TemplateColumnEntity> targetColumns = new ArrayList<>();
 
@@ -118,9 +118,9 @@ public class TemplateDuplicateService {
 
 			TemplateColumnEntity column = new TemplateColumnEntity();
 			column.setTemplateId(newTemplateId);
+			column.setRowNumber(sourceColumn.getRowNumber());
 			column.setColumnNumber(sourceColumn.getColumnNumber());
 			column.setWidth(sourceColumn.getWidth());
-			column.setWidthUnit(sourceColumn.getWidthUnit());
 			column.setCreateDate(now);
 			column.setUpdateDate(now);
 

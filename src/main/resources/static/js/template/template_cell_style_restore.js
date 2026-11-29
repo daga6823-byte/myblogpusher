@@ -55,8 +55,7 @@ export function restoreCellStyle(cell) {
 
 	// 文字の縁取りの太さ
 	const strokeWidth =
-		parseFloat(computedStyle.webkitTextStrokeWidth)
-		/ PREVIEW_SCALE;
+		parseFloat(computedStyle.webkitTextStrokeWidth);
 
 	const strokeWidthInput =
 		document.getElementById("cellTextStrokeWidth");

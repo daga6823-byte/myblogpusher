@@ -56,14 +56,11 @@ public class TemplateCellSaveService {
 		List<TemplateRowEntity> rows = templateRowRepository
 				.findByTemplateIdOrderByRowNumberAsc(cell.getTemplateId());
 
-		List<TemplateColumnEntity> columns = templateColumnRepository
-				.findByTemplateIdOrderByColumnNumberAsc(cell.getTemplateId());
-
 		int endRow = cell.getRowNumber() + cell.getRowSpan() - 1;
 		int endColumn = cell.getColumnNumber() + cell.getColumnSpan() - 1;
 
-		if (endRow > rows.size() || endColumn > columns.size()) {
-			throw new IllegalArgumentException("セルの結合範囲がレイアウトの範囲外です。");
+		if (endRow > rows.size()) {
+		    throw new IllegalArgumentException("セルの結合範囲がレイアウトの範囲外です。");
 		}
 
 		// 結合範囲内の行番号が実際に存在することを確認する。
@@ -76,15 +73,24 @@ public class TemplateCellSaveService {
 			}
 		}
 
-		// 結合範囲内の列番号が実際に存在することを確認する。
-		for (int columnNumber = cell.getColumnNumber(); columnNumber <= endColumn; columnNumber++) {
+		// 結合範囲内の各行に必要な列が存在することを確認する。
+		for (int rowNumber = cell.getRowNumber(); rowNumber <= endRow; rowNumber++) {
 
-			final int targetColumn = columnNumber;
+		    List<TemplateColumnEntity> columns = templateColumnRepository
+		            .findByTemplateIdAndRowNumberOrderByColumnNumberAsc(
+		                    cell.getTemplateId(), rowNumber);
 
-			if (columns.stream().noneMatch(
-					column -> column.getColumnNumber() == targetColumn)) {
-				throw new IllegalArgumentException("セルの配置先の列が存在しません。");
-			}
+		    for (int columnNumber = cell.getColumnNumber();
+		            columnNumber <= endColumn;
+		            columnNumber++) {
+
+		        final int targetColumn = columnNumber;
+
+		        if (columns.stream().noneMatch(
+		                column -> column.getColumnNumber() == targetColumn)) {
+		            throw new IllegalArgumentException("セルの配置先の列が存在しません。");
+		        }
+		    }
 		}
 
 		// 既存セルと結合範囲が重複していないことを確認する。
@@ -255,9 +261,6 @@ public class TemplateCellSaveService {
 		List<TemplateRowEntity> rows = templateRowRepository
 				.findByTemplateIdOrderByRowNumberAsc(templateId);
 
-		List<TemplateColumnEntity> columns = templateColumnRepository
-				.findByTemplateIdOrderByColumnNumberAsc(templateId);
-
 		List<TemplateCellEntity> existingCells = templateCellQueryService.getCells(templateId);
 
 		Set<String> occupied = new HashSet<>();
@@ -281,7 +284,12 @@ public class TemplateCellSaveService {
 
 		// 未登録位置だけEMPTYセルを作成する。
 		for (TemplateRowEntity row : rows) {
-			for (TemplateColumnEntity column : columns) {
+
+		    List<TemplateColumnEntity> columns = templateColumnRepository
+		            .findByTemplateIdAndRowNumberOrderByColumnNumberAsc(
+		                    templateId, row.getRowNumber());
+
+		    for (TemplateColumnEntity column : columns) {
 
 				String position = row.getRowNumber()
 						+ ":" + column.getColumnNumber();

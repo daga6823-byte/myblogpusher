@@ -45,11 +45,19 @@ public class TemplateLayoutFacadeService {
 	}
 
 	/**
-	 * 列情報を取得する。
+	 * 全行の列情報を取得する。
 	 */
 	@Transactional(readOnly = true)
 	public List<TemplateColumnEntity> getColumns(Long templateId) {
-		return templateColumnLayoutService.getColumns(templateId);
+	    return templateColumnLayoutService.getColumns(templateId);
+	}
+
+	/**
+	 * 指定行の列情報を取得する。
+	 */
+	@Transactional(readOnly = true)
+	public List<TemplateColumnEntity> getColumns(Long templateId, Integer rowNumber) {
+	    return templateColumnLayoutService.getColumns(templateId, rowNumber);
 	}
 
 	/**
@@ -116,13 +124,14 @@ public class TemplateLayoutFacadeService {
 	 * 列の幅を更新する。
 	 */
 	public TemplateColumnEntity updateColumnSize(
-			Long templateId,
-			Integer columnNumber,
-			BigDecimal width,
-			String widthUnit) {
+	        Long templateId,
+	        Integer rowNumber,
+	        Integer columnNumber,
+	        BigDecimal width,
+	        String widthUnit) {
 
-		return templateColumnLayoutService.updateColumnSize(
-				templateId, columnNumber, width, widthUnit);
+	    return templateColumnLayoutService.updateColumnSize(
+	            templateId, rowNumber, columnNumber, width, widthUnit);
 	}
 
 	/**
@@ -131,23 +140,26 @@ public class TemplateLayoutFacadeService {
 	 * 2列分の更新を同一トランザクションで実行する。
 	 */
 	public void updateColumnSizes(
-			Long templateId,
-			Integer firstColumnNumber,
-			BigDecimal firstWidth,
-			Integer secondColumnNumber,
-			BigDecimal secondWidth) {
+	        Long templateId,
+	        Integer rowNumber,
+	        Integer firstColumnNumber,
+	        BigDecimal firstWidth,
+	        Integer secondColumnNumber,
+	        BigDecimal secondWidth) {
 
-		templateColumnLayoutService.updateColumnSize(
-				templateId,
-				firstColumnNumber,
-				firstWidth,
-				"px");
+	    templateColumnLayoutService.updateColumnSize(
+	            templateId,
+	            rowNumber,
+	            firstColumnNumber,
+	            firstWidth,
+	            "px");
 
-		templateColumnLayoutService.updateColumnSize(
-				templateId,
-				secondColumnNumber,
-				secondWidth,
-				"px");
+	    templateColumnLayoutService.updateColumnSize(
+	            templateId,
+	            rowNumber,
+	            secondColumnNumber,
+	            secondWidth,
+	            "px");
 	}
 
 	/**
@@ -222,8 +234,14 @@ public class TemplateLayoutFacadeService {
 	/**
 	 * 列を削除する。
 	 */
-	public void deleteColumn(Long templateId, Integer columnNumber) {
-		templateColumnLayoutService.deleteColumn(templateId, columnNumber);
+	public void deleteColumn(
+	        Long templateId,
+	        Integer rowNumber,
+	        Integer columnNumber,
+	        Long cellId) {
+
+	    templateColumnLayoutService.deleteColumn(
+	            templateId, rowNumber, columnNumber, cellId);
 	}
 
 	/**
@@ -264,7 +282,10 @@ public class TemplateLayoutFacadeService {
 	/**
 	 * 列を挿入する。
 	 */
-	public TemplateColumnEntity insertColumn(Long templateId, Integer columnNumber) {
-		return templateColumnLayoutService.insertColumn(templateId, columnNumber);
+	public TemplateColumnEntity insertColumn(
+	        Long templateId, Integer rowNumber, Integer columnNumber) {
+
+	    return templateColumnLayoutService.insertColumn(
+	            templateId, rowNumber, columnNumber);
 	}
 }

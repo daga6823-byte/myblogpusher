@@ -57,6 +57,7 @@ public class TemplateEditService {
 		row.setHeightUnit("auto");
 
 		TemplateColumnEntity column = new TemplateColumnEntity();
+		column.setRowNumber(1);
 		column.setColumnNumber(1);
 		column.setWidthUnit("fr");
 

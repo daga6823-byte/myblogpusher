@@ -27,15 +27,24 @@ export async function addRow() {
 }
 
 /**
- * 最後の列に新しい列を追加する。
+ * 選択セルが属する行の最後に新しい列を追加する。
  */
 export async function addColumn() {
+	const selectedCell = templateState.selectedCell;
+
+	if (!selectedCell) {
+		alert("列を追加する行のセルを選択してください。");
+		return;
+	}
+
+	const rowNumber = Number(selectedCell.dataset.row) + 1;
+	const columnNumber =
+		(templateState.columnCountsByRow[rowNumber] ?? 0) + 1;
+
 	try {
 		await callLayoutApi(
 			"/template/api/layout/column/insert",
-			{
-				columnNumber: templateState.columnCount + 1
-			},
+			{ rowNumber, columnNumber },
 			true
 		);
 	} catch (error) {
@@ -82,19 +91,24 @@ export async function deleteColumn() {
 		return;
 	}
 
+	const rowNumber = Number(selectedCell.dataset.row) + 1;
 	const columnNumber = Number(selectedCell.dataset.column) + 1;
+	const cellId = selectedCell.dataset.cellId;
 
-	if (!confirm(`${columnNumber}列目を削除しますか？`)) {
+	if (!cellId) {
+		alert("選択セルの情報を取得できません。");
+		return;
+	}
+
+	if (!confirm(`${rowNumber}行目の${columnNumber}列目を削除しますか？`)) {
 		return;
 	}
 
 	try {
 		await callLayoutApi(
 			"/template/api/layout/column/delete",
-			{ columnNumber },
+			{ rowNumber, columnNumber, cellId },
 			true
 		);
-	} catch (error) {
-		alert(error.message);
-	}
+	} catch (error) { alert(error.message); }
 }

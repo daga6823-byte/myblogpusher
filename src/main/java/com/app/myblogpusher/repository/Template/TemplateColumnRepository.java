@@ -1,7 +1,7 @@
 /**
  * テンプレートの列情報のDB操作を担当するRepository
  *
- * テンプレートごとの列番号や列の幅を管理する。
+ * テンプレートごとの行別の列番号や列の幅を管理する。
  */
 package com.app.myblogpusher.repository.Template;
 
@@ -14,17 +14,18 @@ import com.app.myblogpusher.entity.Template.TemplateColumnEntity;
 public interface TemplateColumnRepository extends JpaRepository<TemplateColumnEntity, Long> {
 
 	/**
-	 * テンプレートの列情報を列番号の昇順で取得する。
+	 * テンプレートの指定行の列情報を列番号の昇順で取得する。
 	 */
-	List<TemplateColumnEntity> findByTemplateIdOrderByColumnNumberAsc(Long templateId);
+	List<TemplateColumnEntity> findByTemplateIdAndRowNumberOrderByColumnNumberAsc(
+			Long templateId, Integer rowNumber);
 
 	/**
-	 * 指定した列番号以降の列情報を列番号の降順で取得する。
+	 * 指定行の指定列番号以降の列情報を列番号の降順で取得する。
 	 *
 	 * 途中挿入時に後方の列から番号を振り直すために使用する。
 	 */
-	List<TemplateColumnEntity> findByTemplateIdAndColumnNumberGreaterThanEqualOrderByColumnNumberDesc(
-			Long templateId, Integer columnNumber);
+	List<TemplateColumnEntity> findByTemplateIdAndRowNumberAndColumnNumberGreaterThanEqualOrderByColumnNumberDesc(
+			Long templateId, Integer rowNumber, Integer columnNumber);
 
 	/**
 	 * テンプレートに属する列情報をすべて削除する。
@@ -32,7 +33,14 @@ public interface TemplateColumnRepository extends JpaRepository<TemplateColumnEn
 	void deleteByTemplateId(Long templateId);
 
 	/**
-	 * 指定した列番号の列情報を削除する。
+	 * 指定行の指定列番号の列情報を削除する。
 	 */
-	void deleteByTemplateIdAndColumnNumber(Long templateId, Integer columnNumber);
+	void deleteByTemplateIdAndRowNumberAndColumnNumber(
+			Long templateId, Integer rowNumber, Integer columnNumber);
+
+	/**
+	 * テンプレートの全行の列情報を行番号・列番号の昇順で取得する。
+	 */
+	List<TemplateColumnEntity> findByTemplateIdOrderByRowNumberAscColumnNumberAsc(
+			Long templateId);
 }

@@ -29,19 +29,39 @@ public class TemplateColumnLayoutService {
 	private final TemplateCellRepository templateCellRepository;
 
 	/**
-	 * テンプレートの列情報を取得する。
+	 * 指定行の列情報を取得する。
+	 */
+	@Transactional(readOnly = true)
+	public List<TemplateColumnEntity> getColumns(Long templateId, Integer rowNumber) {
+		if (templateId == null || rowNumber == null || rowNumber < 1) {
+			throw new IllegalArgumentException("行の指定が不正です。");
+		}
+
+		return templateColumnRepository
+				.findByTemplateIdAndRowNumberOrderByColumnNumberAsc(templateId, rowNumber);
+	}
+	
+	/**
+	 * 全行の列情報を取得する。
 	 */
 	@Transactional(readOnly = true)
 	public List<TemplateColumnEntity> getColumns(Long templateId) {
-		return templateColumnRepository.findByTemplateIdOrderByColumnNumberAsc(templateId);
+	    if (templateId == null) {
+	        throw new IllegalArgumentException("テンプレートの指定が不正です。");
+	    }
+
+	    return templateColumnRepository
+	            .findByTemplateIdOrderByRowNumberAscColumnNumberAsc(templateId);
 	}
 
 	/**
 	 * 列情報を保存する。
 	 */
 	public TemplateColumnEntity saveColumn(TemplateColumnEntity column) {
-
-		if (column.getTemplateId() == null || column.getColumnNumber() == null
+		if (column.getTemplateId() == null
+				|| column.getRowNumber() == null
+				|| column.getRowNumber() < 1
+				|| column.getColumnNumber() == null
 				|| column.getColumnNumber() < 1) {
 			throw new IllegalArgumentException("列情報が不正です。");
 		}
@@ -50,17 +70,19 @@ public class TemplateColumnLayoutService {
 	}
 
 	/**
-	 * 指定した列の幅を更新する。
+	 * 指定行の指定列の幅を更新する。
 	 *
 	 * 幅がNULLの場合はautoに戻す。
 	 */
 	public TemplateColumnEntity updateColumnSize(
 			Long templateId,
+			Integer rowNumber,
 			Integer columnNumber,
 			BigDecimal width,
 			String widthUnit) {
 
-		if (templateId == null || columnNumber == null || columnNumber < 1) {
+		if (templateId == null || rowNumber == null || rowNumber < 1
+				|| columnNumber == null || columnNumber < 1) {
 			throw new IllegalArgumentException("列の指定が不正です。");
 		}
 
@@ -78,7 +100,7 @@ public class TemplateColumnLayoutService {
 			}
 		}
 
-		TemplateColumnEntity column = getColumns(templateId).stream()
+		TemplateColumnEntity column = getColumns(templateId, rowNumber).stream()
 				.filter(item -> item.getColumnNumber().equals(columnNumber))
 				.findFirst()
 				.orElseThrow(() -> new IllegalArgumentException("対象の列が見つかりません。"));
@@ -90,125 +112,182 @@ public class TemplateColumnLayoutService {
 	}
 
 	/**
-	 * 指定位置の列を削除する。
+	 * 指定行の選択セルを基準に列を削除する。
 	 *
-	 * 削除位置にあるセルを削除または横方向に縮小し、
-	 * 後続セルと列の番号を前方へ詰める。
+	 * 結合セルの場合は、その結合範囲全体を削除対象とする。
+	 * 削除範囲に部分的に重なる別の結合セルがある場合は削除を拒否する。
 	 */
-	public void deleteColumn(Long templateId, Integer columnNumber) {
+	public void deleteColumn(
+			Long templateId,
+			Integer rowNumber,
+			Integer columnNumber,
+			Long cellId) {
 
-		if (templateId == null || columnNumber == null || columnNumber < 1) {
+		if (templateId == null || rowNumber == null || rowNumber < 1
+				|| columnNumber == null || columnNumber < 1 || cellId == null) {
 			throw new IllegalArgumentException("列の削除位置が不正です。");
 		}
 
-		List<TemplateColumnEntity> columns = getColumns(templateId);
+		TemplateCellEntity selectedCell = templateCellRepository.findById(cellId)
+				.filter(cell -> cell.getTemplateId().equals(templateId))
+				.orElseThrow(() -> new IllegalArgumentException("選択セルが見つかりません。"));
 
-		if (columnNumber > columns.size()) {
-			throw new IllegalArgumentException("列の削除位置が不正です。");
+		// 選択位置がセルの結合範囲内であることを確認する。
+		if (rowNumber < selectedCell.getRowNumber()
+				|| rowNumber >= selectedCell.getRowNumber() + selectedCell.getRowSpan()
+				|| columnNumber < selectedCell.getColumnNumber()
+				|| columnNumber >= selectedCell.getColumnNumber() + selectedCell.getColumnSpan()) {
+			throw new IllegalArgumentException("選択セルの位置が一致しません。");
 		}
 
-		if (columns.size() <= 1) {
-			throw new IllegalArgumentException("最後の1列は削除できません。");
-		}
+		int startRow = selectedCell.getRowNumber();
+		int endRow = startRow + selectedCell.getRowSpan() - 1;
+		int startColumn = selectedCell.getColumnNumber();
+		int endColumn = startColumn + selectedCell.getColumnSpan() - 1;
+		int deleteCount = selectedCell.getColumnSpan();
 
-		List<TemplateCellEntity> cells = templateCellRepository.findByTemplateIdOrderByRowNumberAscColumnNumberAsc(
-				templateId);
+		// 削除対象の行にかかっているセルを取得する。
+		List<TemplateCellEntity> cells = templateCellRepository
+				.findByTemplateIdOrderByRowNumberAscColumnNumberAsc(templateId)
+				.stream()
+				.filter(cell -> cell.getRowNumber() <= endRow
+						&& cell.getRowNumber() + cell.getRowSpan() > startRow)
+				.toList();
+
+		List<TemplateCellEntity> deleteCells = new java.util.ArrayList<>();
+		List<TemplateCellEntity> shiftCells = new java.util.ArrayList<>();
 
 		for (TemplateCellEntity cell : cells) {
-
-			int startColumn = cell.getColumnNumber();
-			int endColumn = startColumn + cell.getColumnSpan() - 1;
-
-			if (startColumn == columnNumber) {
-
-				if (cell.getColumnSpan() == 1) {
-					templateCellRepository.delete(cell);
-				} else {
-					cell.setColumnSpan(cell.getColumnSpan() - 1);
-					templateCellRepository.saveAndFlush(cell);
-				}
-
-			} else if (startColumn < columnNumber && endColumn >= columnNumber) {
-
-				cell.setColumnSpan(cell.getColumnSpan() - 1);
-				templateCellRepository.saveAndFlush(cell);
-
-			} else if (startColumn > columnNumber) {
-
-				cell.setColumnNumber(startColumn - 1);
-				templateCellRepository.saveAndFlush(cell);
+			if (cell.getCellId().equals(cellId)) {
+				deleteCells.add(cell);
+				continue;
 			}
+
+			int cellEndColumn = cell.getColumnNumber() + cell.getColumnSpan() - 1;
+
+			boolean overlapsColumns = cell.getColumnNumber() <= endColumn
+					&& cellEndColumn >= startColumn;
+
+			if (!overlapsColumns) {
+				if (cell.getColumnNumber() > endColumn) {
+					// 削除範囲より右側のセルを左へ詰める。
+					shiftCells.add(cell);
+				}
+				continue;
+			}
+
+			// 削除範囲と部分的に重なる結合セルは操作できない。
+			boolean fullyInside = cell.getColumnNumber() >= startColumn
+					&& cellEndColumn <= endColumn;
+
+			boolean fullyInsideRows = cell.getRowNumber() >= startRow
+					&& cell.getRowNumber() + cell.getRowSpan() - 1 <= endRow;
+
+			if (!fullyInside || !fullyInsideRows) {
+				throw new IllegalArgumentException(
+						"削除範囲に別の結合セルが含まれています。結合セル全体を選択してください。");
+			}
+
+			deleteCells.add(cell);
 		}
 
-		templateColumnRepository.deleteByTemplateIdAndColumnNumber(
-				templateId, columnNumber);
+		// セル情報を削除する。
+		templateCellRepository.deleteAll(deleteCells);
+		templateCellRepository.flush();
 
-		List<TemplateColumnEntity> targetColumns = getColumns(templateId);
+		// 削除範囲より右側のセルを後方から左へ詰める。
+		shiftCells.stream()
+				.sorted((a, b) -> Integer.compare(b.getColumnNumber(), a.getColumnNumber()))
+				.forEach(cell -> {
+					cell.setColumnNumber(cell.getColumnNumber() - deleteCount);
+					templateCellRepository.saveAndFlush(cell);
+				});
 
-		for (TemplateColumnEntity column : targetColumns) {
+		// 結合セルが占めていた列を、結合範囲の全行から削除する。
+		for (int targetRow = startRow; targetRow <= endRow; targetRow++) {
 
-			if (column.getColumnNumber() > columnNumber) {
-				column.setColumnNumber(column.getColumnNumber() - 1);
+			for (int targetColumn = startColumn; targetColumn <= endColumn; targetColumn++) {
+				templateColumnRepository.deleteByTemplateIdAndRowNumberAndColumnNumber(
+						templateId, targetRow, targetColumn);
+			}
+
+			// 後続列を番号の降順で取得し、前方へ詰める。
+			List<TemplateColumnEntity> targetColumns = templateColumnRepository
+					.findByTemplateIdAndRowNumberAndColumnNumberGreaterThanEqualOrderByColumnNumberDesc(
+							templateId, targetRow, endColumn + 1);
+
+			for (TemplateColumnEntity column : targetColumns) {
+				column.setColumnNumber(column.getColumnNumber() - deleteCount);
 				templateColumnRepository.saveAndFlush(column);
 			}
 		}
 	}
 
 	/**
-	 * 指定位置に列を挿入する。
+	 * 指定行の指定位置に列を挿入する。
 	 *
-	 * 挿入位置以降の列番号を後方へ移動し、
-	 * 挿入位置をまたぐセルは結合範囲を拡張する。
+	 * 挿入位置以降の列情報とセルを後方へ移動する。
+	 * 挿入位置をまたぐ結合セルは結合範囲を拡張する。
 	 */
-	public TemplateColumnEntity insertColumn(Long templateId, Integer columnNumber) {
+	public TemplateColumnEntity insertColumn(
+	        Long templateId,
+	        Integer rowNumber,
+	        Integer columnNumber) {
 
-		if (templateId == null || columnNumber == null || columnNumber < 1) {
-			throw new IllegalArgumentException("列の挿入位置が不正です。");
-		}
+	    if (templateId == null || rowNumber == null || rowNumber < 1
+	            || columnNumber == null || columnNumber < 1) {
+	        throw new IllegalArgumentException("列の挿入位置が不正です。");
+	    }
 
-		List<TemplateColumnEntity> columns = getColumns(templateId);
+	    List<TemplateColumnEntity> columns = getColumns(templateId, rowNumber);
 
-		if (columnNumber > columns.size() + 1) {
-			throw new IllegalArgumentException("列の挿入位置が不正です。");
-		}
+	    if (columnNumber > columns.size() + 1) {
+	        throw new IllegalArgumentException("列の挿入位置が不正です。");
+	    }
 
-		// 後方の列から番号を移動し、番号の重複を防ぐ。
-		List<TemplateColumnEntity> targetColumns = templateColumnRepository
-				.findByTemplateIdAndColumnNumberGreaterThanEqualOrderByColumnNumberDesc(
-						templateId, columnNumber);
+	    // 指定行にかかっているセルを取得する。
+	    List<TemplateCellEntity> cells = templateCellRepository
+	            .findByTemplateIdOrderByRowNumberAscColumnNumberAsc(templateId)
+	            .stream()
+	            .filter(cell -> cell.getRowNumber() <= rowNumber
+	                    && cell.getRowNumber() + cell.getRowSpan() > rowNumber)
+	            .toList();
 
-		for (TemplateColumnEntity column : targetColumns) {
-			column.setColumnNumber(column.getColumnNumber() + 1);
-			templateColumnRepository.saveAndFlush(column);
-		}
+	    // 既存の列情報を後方から移動する。
+	    List<TemplateColumnEntity> shiftColumns = templateColumnRepository
+	            .findByTemplateIdAndRowNumberAndColumnNumberGreaterThanEqualOrderByColumnNumberDesc(
+	                    templateId, rowNumber, columnNumber);
 
-		// セルの配置と結合範囲を調整する。
-		List<TemplateCellEntity> cells = templateCellRepository.findByTemplateIdOrderByRowNumberAscColumnNumberAsc(
-				templateId);
+	    for (TemplateColumnEntity column : shiftColumns) {
+	        column.setColumnNumber(column.getColumnNumber() + 1);
+	        templateColumnRepository.saveAndFlush(column);
+	    }
 
-		for (TemplateCellEntity cell : cells) {
+	    // 挿入位置以降のセルを後方へ移動する。
+	    for (TemplateCellEntity cell : cells) {
 
-			int startColumn = cell.getColumnNumber();
-			int endColumn = startColumn + cell.getColumnSpan() - 1;
+	        int startColumn = cell.getColumnNumber();
+	        int endColumn = startColumn + cell.getColumnSpan() - 1;
 
-			if (startColumn >= columnNumber) {
+	        if (startColumn >= columnNumber) {
+	            cell.setColumnNumber(startColumn + 1);
+	            templateCellRepository.saveAndFlush(cell);
 
-				cell.setColumnNumber(startColumn + 1);
-				templateCellRepository.saveAndFlush(cell);
+	        } else if (endColumn >= columnNumber) {
+	            // 挿入位置をまたぐ結合セルの範囲を拡張する。
+	            cell.setColumnSpan(cell.getColumnSpan() + 1);
+	            templateCellRepository.saveAndFlush(cell);
+	        }
+	    }
 
-			} else if (endColumn >= columnNumber) {
+	    // 新しい列を指定行に登録する。
+	    TemplateColumnEntity newColumn = new TemplateColumnEntity();
+	    newColumn.setTemplateId(templateId);
+	    newColumn.setRowNumber(rowNumber);
+	    newColumn.setColumnNumber(columnNumber);
+	    newColumn.setWidthUnit("fr");
 
-				cell.setColumnSpan(cell.getColumnSpan() + 1);
-				templateCellRepository.saveAndFlush(cell);
-			}
-		}
-
-		// 新しい列を登録する。
-		TemplateColumnEntity newColumn = new TemplateColumnEntity();
-		newColumn.setTemplateId(templateId);
-		newColumn.setColumnNumber(columnNumber);
-		newColumn.setWidthUnit("fr");
-
-		return templateColumnRepository.save(newColumn);
+	    return templateColumnRepository.save(newColumn);
 	}
+
 }

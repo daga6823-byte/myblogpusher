@@ -51,36 +51,58 @@ public class TemplateCellMergeService {
 		}
 
 		List<TemplateRowEntity> rows = templateRowRepository
-				.findByTemplateIdOrderByRowNumberAsc(templateId);
-
-		List<TemplateColumnEntity> columns = templateColumnRepository
-				.findByTemplateIdOrderByColumnNumberAsc(templateId);
+		        .findByTemplateIdOrderByRowNumberAsc(templateId);
 
 		int endRow = startRow + rowSpan - 1;
 		int endColumn = startColumn + columnSpan - 1;
 
-		if (endRow > rows.size() || endColumn > columns.size()) {
-			throw new IllegalArgumentException("結合範囲がレイアウトの範囲外です。");
-		}
-
-		// 結合範囲内の行番号が連続して存在することを確認する。
+		// 結合範囲内の各行に必要な列が存在することを確認する。
 		for (int rowNumber = startRow; rowNumber <= endRow; rowNumber++) {
-			final int targetRow = rowNumber;
 
-			if (rows.stream().noneMatch(row -> row.getRowNumber() == targetRow)) {
-				throw new IllegalArgumentException("結合範囲内の行が存在しません。");
-			}
+		    final int targetRow = rowNumber;
+
+		    if (rows.stream().noneMatch(row -> row.getRowNumber() == targetRow)) {
+		        throw new IllegalArgumentException("結合範囲内の行が存在しません。");
+		    }
+
+		    List<TemplateColumnEntity> columns = templateColumnRepository
+		            .findByTemplateIdAndRowNumberOrderByColumnNumberAsc(
+		                    templateId, rowNumber);
+
+		    for (int columnNumber = startColumn;
+		            columnNumber <= endColumn;
+		            columnNumber++) {
+
+		        final int targetColumn = columnNumber;
+
+		        if (columns.stream().noneMatch(
+		                column -> column.getColumnNumber() == targetColumn)) {
+		            throw new IllegalArgumentException(
+		                    "結合範囲内の列が存在しません。");
+		        }
+		    }
 		}
+		// 結合範囲内の各行に、必要な列が連続して存在することを確認する。
+		for (int rowNumber = startRow; rowNumber <= endRow; rowNumber++) {
 
-		// 結合範囲内の列番号が連続して存在することを確認する。
-		for (int columnNumber = startColumn; columnNumber <= endColumn; columnNumber++) {
-			final int targetColumn = columnNumber;
+		    List<TemplateColumnEntity> rowColumns = templateColumnRepository
+		            .findByTemplateIdAndRowNumberOrderByColumnNumberAsc(
+		                    templateId, rowNumber);
 
-			if (columns.stream().noneMatch(column -> column.getColumnNumber() == targetColumn)) {
-				throw new IllegalArgumentException("結合範囲内の列が存在しません。");
-			}
+		    for (int columnNumber = startColumn;
+		            columnNumber <= endColumn;
+		            columnNumber++) {
+
+		        final int targetColumn = columnNumber;
+
+		        if (rowColumns.stream().noneMatch(
+		                column -> column.getColumnNumber() == targetColumn)) {
+
+		            throw new IllegalArgumentException("結合範囲内の列が存在しません。");
+		        }
+		    }
 		}
-
+		
 		List<TemplateCellEntity> cells = templateCellQueryService.getCells(templateId);
 
 		TemplateCellEntity baseCell = null;

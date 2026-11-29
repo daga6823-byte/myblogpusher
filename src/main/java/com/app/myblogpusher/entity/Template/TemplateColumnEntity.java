@@ -31,6 +31,9 @@ public class TemplateColumnEntity {
 	@Column(name = "template_id", nullable = false)
 	private Long templateId;
 
+	@Column(name = "row_number", nullable = false)
+	private Integer rowNumber;
+	
 	@Column(name = "column_number", nullable = false)
 	private Integer columnNumber;
 

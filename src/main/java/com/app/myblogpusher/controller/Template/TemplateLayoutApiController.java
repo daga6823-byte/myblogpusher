@@ -138,15 +138,17 @@ public class TemplateLayoutApiController {
 	 */
 	@PostMapping("/column/insert")
 	public ResponseEntity<TemplateColumnEntity> insertColumn(
-			@RequestParam Long templateId,
-			@RequestParam Integer columnNumber,
-			HttpSession session) {
+	        @RequestParam Long templateId,
+	        @RequestParam Integer rowNumber,
+	        @RequestParam Integer columnNumber,
+	        HttpSession session) {
 
-		getOwnedTemplate(templateId, session);
+	    getOwnedTemplate(templateId, session);
 
-		TemplateColumnEntity column = templateLayoutFacadeService.insertColumn(templateId, columnNumber);
+	    TemplateColumnEntity column = templateLayoutFacadeService.insertColumn(
+	            templateId, rowNumber, columnNumber);
 
-		return ResponseEntity.ok(column);
+	    return ResponseEntity.ok(column);
 	}
 
 	/**
@@ -154,21 +156,23 @@ public class TemplateLayoutApiController {
 	 */
 	@PostMapping("/column/size")
 	public ResponseEntity<TemplateColumnEntity> updateColumnSize(
-			@RequestParam Long templateId,
-			@RequestParam Integer columnNumber,
-			@RequestParam(required = false) BigDecimal width,
-			@RequestParam(required = false, defaultValue = "auto") String widthUnit,
-			HttpSession session) {
+	        @RequestParam Long templateId,
+	        @RequestParam Integer rowNumber,
+	        @RequestParam Integer columnNumber,
+	        @RequestParam(required = false) BigDecimal width,
+	        @RequestParam(required = false, defaultValue = "auto") String widthUnit,
+	        HttpSession session) {
 
-		getOwnedTemplate(templateId, session);
+	    getOwnedTemplate(templateId, session);
 
-		TemplateColumnEntity updatedColumn = templateLayoutFacadeService.updateColumnSize(
-				templateId,
-				columnNumber,
-				width,
-				widthUnit);
+	    TemplateColumnEntity updatedColumn = templateLayoutFacadeService.updateColumnSize(
+	            templateId,
+	            rowNumber,
+	            columnNumber,
+	            width,
+	            widthUnit);
 
-		return ResponseEntity.ok(updatedColumn);
+	    return ResponseEntity.ok(updatedColumn);
 	}
 
 	/**
@@ -176,23 +180,25 @@ public class TemplateLayoutApiController {
 	 */
 	@PostMapping("/column/sizes")
 	public ResponseEntity<Void> updateColumnSizes(
-			@RequestParam Long templateId,
-			@RequestParam Integer firstColumnNumber,
-			@RequestParam BigDecimal firstWidth,
-			@RequestParam Integer secondColumnNumber,
-			@RequestParam BigDecimal secondWidth,
-			HttpSession session) {
+	        @RequestParam Long templateId,
+	        @RequestParam Integer rowNumber,
+	        @RequestParam Integer firstColumnNumber,
+	        @RequestParam BigDecimal firstWidth,
+	        @RequestParam Integer secondColumnNumber,
+	        @RequestParam BigDecimal secondWidth,
+	        HttpSession session) {
 
-		getOwnedTemplate(templateId, session);
+	    getOwnedTemplate(templateId, session);
 
-		templateLayoutFacadeService.updateColumnSizes(
-				templateId,
-				firstColumnNumber,
-				firstWidth,
-				secondColumnNumber,
-				secondWidth);
+	    templateLayoutFacadeService.updateColumnSizes(
+	            templateId,
+	            rowNumber,
+	            firstColumnNumber,
+	            firstWidth,
+	            secondColumnNumber,
+	            secondWidth);
 
-		return ResponseEntity.ok().build();
+	    return ResponseEntity.ok().build();
 	}
 
 	/**
@@ -200,15 +206,21 @@ public class TemplateLayoutApiController {
 	 */
 	@PostMapping("/column/delete")
 	public ResponseEntity<Void> deleteColumn(
-			@RequestParam Long templateId,
-			@RequestParam Integer columnNumber,
-			HttpSession session) {
+	        @RequestParam Long templateId,
+	        @RequestParam Integer rowNumber,
+	        @RequestParam Integer columnNumber,
+	        @RequestParam Long cellId,
+	        HttpSession session) {
 
-		getOwnedTemplate(templateId, session);
+	    getOwnedTemplate(templateId, session);
 
-		templateLayoutFacadeService.deleteColumn(templateId, columnNumber);
+	    templateLayoutFacadeService.deleteColumn(
+	            templateId,
+	            rowNumber,
+	            columnNumber,
+	            cellId);
 
-		return ResponseEntity.ok().build();
+	    return ResponseEntity.ok().build();
 	}
 
 	/**

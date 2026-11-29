@@ -56,7 +56,23 @@ export function restoreGrid(options = null) {
 
 	if (!isPreview) {
 		templateState.rowCount = rows.length;
-		templateState.columnCount = columns.length;
+
+		// 行番号ごとに列数を保持する。
+		templateState.columnCountsByRow = {};
+
+		columns.forEach(column => {
+			const rowNumber = Number(column.rowNumber);
+
+			templateState.columnCountsByRow[rowNumber] =
+				(templateState.columnCountsByRow[rowNumber] ?? 0) + 1;
+		});
+
+		// 既存処理との互換性のため、最大列数も保持する。
+		templateState.columnCount = Math.max(
+			0,
+			...Object.values(templateState.columnCountsByRow)
+		);
+
 		templateState.selectedCell = null;
 		templateState.selectedCells = [];
 	}
