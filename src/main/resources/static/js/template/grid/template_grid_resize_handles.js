@@ -188,7 +188,7 @@ function createResizeHandle(
 /**
  * リサイズ後にハンドルの位置を更新する。
  */
-function updateGridResizeHandlePositions() {
+export function updateGridResizeHandlePositions() {
 	const grid = templateState.grid;
 
 	if (!grid) {
