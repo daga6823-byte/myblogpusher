@@ -17,143 +17,150 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ArticleTemplateService {
 
-    private final ArticleTemplateRepository articleTemplateRepository;
-    private final ArticleWorkService articleWorkService;
-    private final TemplateService templateService;
-    private final ArticleRepository articleRepository;
+	private final ArticleTemplateRepository articleTemplateRepository;
+	private final ArticleWorkService articleWorkService;
+	private final TemplateService templateService;
+	private final ArticleRepository articleRepository;
 
-    /**
-     * 下書きに紐づくテンプレート全体設定を取得する
-     */
-    @Transactional(readOnly = true)
-    public Optional<ArticleTemplateEntity> findByWorkId(Long userId, Long workId) {
-        return articleTemplateRepository.findByUserIdAndWorkId(userId, workId);
-    }
+	/**
+	 * 下書きに紐づくテンプレート全体設定を取得する
+	 */
+	@Transactional(readOnly = true)
+	public Optional<ArticleTemplateEntity> findByWorkId(Long userId, Long workId) {
+		return articleTemplateRepository.findByUserIdAndWorkId(userId, workId);
+	}
 
-    /**
-     * 公開記事に紐づくテンプレート全体設定を取得する
-     */
-    @Transactional(readOnly = true)
-    public Optional<ArticleTemplateEntity> findByArticleId(Long userId, Long articleId) {
-        return articleTemplateRepository.findByUserIdAndArticleId(userId, articleId);
-    }
+	/**
+	 * 公開記事に紐づくテンプレート全体設定を取得する
+	 */
+	@Transactional(readOnly = true)
+	public Optional<ArticleTemplateEntity> findByArticleId(Long userId, Long articleId) {
+		return articleTemplateRepository.findByUserIdAndArticleId(userId, articleId);
+	}
 
-    /**
-     * 下書きに紐づくテンプレート全体設定を保存する
-     */
-    @Transactional
-    public ArticleTemplateEntity saveWorkTemplate(
-            Long userId,
-            Long workId,
-            Long templateId,
-            Long backgroundImageAssetId,
-            String backgroundColor) {
+	/**
+	 * 下書きに紐づくテンプレート全体設定を保存する
+	 */
+	@Transactional
+	public ArticleTemplateEntity saveWorkTemplate(
+			Long userId,
+			Long workId,
+			Long templateId,
+			Long backgroundImageAssetId,
+			String backgroundColor) {
 
-        if (userId == null || workId == null || templateId == null) {
-            throw new IllegalArgumentException("ユーザーID・下書きID・テンプレートIDは必須です。");
-        }
+		if (userId == null || workId == null || templateId == null) {
+			throw new IllegalArgumentException("ユーザーID・下書きID・テンプレートIDは必須です。");
+		}
 
-        // 下書きの所有者を確認する
-        articleWorkService.findById(workId, userId);
+		// 下書きの所有者を確認する
+		articleWorkService.findById(workId, userId);
 
-        // 使用するマスターテンプレートの所有者を確認する
-        templateService.getTemplate(userId, templateId);
+		// 使用するマスターテンプレートの所有者を確認する
+		var masterTemplate = templateService.getTemplate(userId, templateId);
 
-        LocalDateTime now = LocalDateTime.now();
+		LocalDateTime now = LocalDateTime.now();
 
-        ArticleTemplateEntity entity = articleTemplateRepository
-                .findByUserIdAndWorkId(userId, workId)
-                .orElseGet(ArticleTemplateEntity::new);
+		ArticleTemplateEntity entity = articleTemplateRepository
+				.findByUserIdAndWorkId(userId, workId)
+				.orElseGet(ArticleTemplateEntity::new);
 
-        if (entity.getId() == null) {
-            entity.setUserId(userId);
-            entity.setWorkId(workId);
-            entity.setCreateDate(now);
-        }
+		if (entity.getId() == null) {
+			entity.setUserId(userId);
+			entity.setWorkId(workId);
+			entity.setCreateDate(now);
+		}
 
-        entity.setArticleId(null);
-        entity.setTemplateId(templateId);
-        entity.setBackgroundImageAssetId(backgroundImageAssetId);
-        entity.setBackgroundColor(backgroundColor);
-        entity.setUpdateDate(now);
+		entity.setArticleId(null);
+		entity.setTemplateId(templateId);
+		entity.setBackgroundImageAssetId(backgroundImageAssetId);
 
-        return articleTemplateRepository.save(entity);
-    }
-    
-    /**
-     * 公開済み記事に紐づくテンプレート全体設定を保存する
-     */
-    @Transactional
-    public ArticleTemplateEntity saveArticleTemplate(
-            Long userId,
-            Long articleId,
-            Long templateId,
-            Long backgroundImageAssetId,
-            String backgroundColor) {
+		if (backgroundColor != null) {
+			entity.setBackgroundColor(backgroundColor);
+		} else if (entity.getBackgroundColor() == null) {
+			entity.setBackgroundColor(masterTemplate.getBackgroundColor());
+		}
 
-        if (userId == null || articleId == null || templateId == null) {
-            throw new IllegalArgumentException(
-                    "ユーザーID・記事ID・テンプレートIDは必須です。");
-        }
+		return articleTemplateRepository.save(entity);
+	}
 
-        // 記事の所有者を確認する
-        articleRepository.findByUserIdAndArticleId(userId, articleId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "指定された記事が存在しないか、アクセス権がありません。"));
+	/**
+	 * 公開済み記事に紐づくテンプレート全体設定を保存する
+	 */
+	@Transactional
+	public ArticleTemplateEntity saveArticleTemplate(
+			Long userId,
+			Long articleId,
+			Long templateId,
+			Long backgroundImageAssetId,
+			String backgroundColor) {
 
-        // 使用するマスターテンプレートの所有者を確認する
-        templateService.getTemplate(userId, templateId);
+		if (userId == null || articleId == null || templateId == null) {
+			throw new IllegalArgumentException(
+					"ユーザーID・記事ID・テンプレートIDは必須です。");
+		}
 
-        LocalDateTime now = LocalDateTime.now();
+		// 記事の所有者を確認する
+		articleRepository.findByUserIdAndArticleId(userId, articleId)
+				.orElseThrow(() -> new IllegalArgumentException(
+						"指定された記事が存在しないか、アクセス権がありません。"));
 
-        ArticleTemplateEntity entity = articleTemplateRepository
-                .findByUserIdAndArticleId(userId, articleId)
-                .orElseGet(ArticleTemplateEntity::new);
+		// 使用するマスターテンプレートの所有者を確認する
+		var masterTemplate = templateService.getTemplate(userId, templateId);
 
-        if (entity.getId() == null) {
-            entity.setUserId(userId);
-            entity.setArticleId(articleId);
-            entity.setCreateDate(now);
-        }
+		LocalDateTime now = LocalDateTime.now();
 
-        entity.setWorkId(null);
-        entity.setTemplateId(templateId);
-        entity.setBackgroundImageAssetId(backgroundImageAssetId);
-        entity.setBackgroundColor(backgroundColor);
-        entity.setUpdateDate(now);
+		ArticleTemplateEntity entity = articleTemplateRepository
+				.findByUserIdAndArticleId(userId, articleId)
+				.orElseGet(ArticleTemplateEntity::new);
 
-        return articleTemplateRepository.save(entity);
-    }
+		if (entity.getId() == null) {
+			entity.setUserId(userId);
+			entity.setArticleId(articleId);
+			entity.setCreateDate(now);
+		}
 
-    /**
-     * 公開時に下書きのテンプレート設定を記事へ引き継ぐ
-     */
-    @Transactional
-    public void transferWorkTemplateToArticle(
-            Long userId,
-            Long workId,
-            Long articleId) {
+		entity.setWorkId(null);
+		entity.setTemplateId(templateId);
+		entity.setBackgroundImageAssetId(backgroundImageAssetId);
 
-        if (userId == null || workId == null || articleId == null) {
-            throw new IllegalArgumentException("ユーザーID・下書きID・記事IDは必須です。");
-        }
+		if (backgroundColor != null) {
+		    entity.setBackgroundColor(backgroundColor);
+		} else if (entity.getBackgroundColor() == null) {
+		    entity.setBackgroundColor(masterTemplate.getBackgroundColor());
+		}
 
-        Optional<ArticleTemplateEntity> optional = articleTemplateRepository
-                .findByUserIdAndWorkId(userId, workId);
+		return articleTemplateRepository.save(entity);
+	}
 
-        if (optional.isEmpty()) {
-            return;
-        }
+	/**
+	 * 公開時に下書きのテンプレート設定を記事へ引き継ぐ
+	 */
+	@Transactional
+	public void transferWorkTemplateToArticle(
+			Long userId,
+			Long workId,
+			Long articleId) {
 
-        ArticleTemplateEntity entity = optional.get();
+		if (userId == null || workId == null || articleId == null) {
+			throw new IllegalArgumentException("ユーザーID・下書きID・記事IDは必須です。");
+		}
 
-        // 引き継ぎ先の記事に既存設定があれば置き換える
-        articleTemplateRepository.deleteByUserIdAndArticleId(userId, articleId);
+		Optional<ArticleTemplateEntity> optional = articleTemplateRepository
+				.findByUserIdAndWorkId(userId, workId);
 
-        entity.setWorkId(null);
-        entity.setArticleId(articleId);
-        entity.setUpdateDate(LocalDateTime.now());
+		if (optional.isEmpty()) {
+			return;
+		}
 
-        articleTemplateRepository.save(entity);
-    }
+		ArticleTemplateEntity entity = optional.get();
+
+		// 引き継ぎ先の記事に既存設定があれば置き換える
+		articleTemplateRepository.deleteByUserIdAndArticleId(userId, articleId);
+
+		entity.setWorkId(null);
+		entity.setArticleId(articleId);
+
+		articleTemplateRepository.save(entity);
+	}
 }

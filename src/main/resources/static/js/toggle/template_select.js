@@ -545,7 +545,7 @@ function renderBackgroundColorSelector(
 
 		preview.style.backgroundColor = enabled.checked
 			? hiddenInput.value
-			: "";
+			: savedColor;
 	}
 
 	// 保存済みの8桁HEX形式の背景色を入力欄へ反映する。
