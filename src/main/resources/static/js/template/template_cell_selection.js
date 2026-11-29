@@ -12,6 +12,9 @@ import { templateState } from "./template_state.js";
 
 import { restoreCellStyle } from "../facade/template_cell_style_facade.js";
 
+// 矩形選択の開始セルを管理する。
+let selectionStartCell = null;
+
 /**
  * 選択セルが属する行高・列幅をツールバーへ反映する。
  */
@@ -43,7 +46,11 @@ function restoreSelectedCellSize(cell) {
 		const columnNumber = Number(cell.dataset.column) + 1;
 
 		const row = rows.find(item => item.rowNumber === rowNumber);
-		const column = columns.find(item => item.columnNumber === columnNumber);
+
+		const column = columns.find(item =>
+			item.rowNumber === rowNumber &&
+			item.columnNumber === columnNumber
+		);
 
 		if (rowHeightInput) {
 			rowHeightInput.value = row?.height ?? "";
@@ -113,50 +120,73 @@ function restoreSelectedCellContent(cell) {
 /**
  * セル選択を切り替える。
  *
+ * 1回目のクリックで開始セルを指定し、
+ * 2回目のクリックで終了セルを指定して矩形選択する。
+ *
+ * 3回目以降は新しい矩形選択を開始する。
+ *
  * @param {HTMLElement} cell 選択対象セル
- * @param {MouseEvent|null} event クリックイベント
  */
-export function selectCell(cell, event = null) {
+export function selectCell(cell) {
 
 	if (!cell || !templateState.grid) {
 		return;
 	}
 
-	const multiSelect = event?.ctrlKey || event?.metaKey;
+	// 既存の選択装飾を解除する。
+	templateState.grid
+		.querySelectorAll(".template-cell.selected")
+		.forEach(selected => selected.classList.remove("selected"));
 
-	if (!multiSelect) {
+	// 1回目のクリック：開始セルを指定する。
+	if (!selectionStartCell) {
 
-		templateState.selectedCells.forEach(selected => {
-			selected.classList.remove("selected");
-		});
+		selectionStartCell = cell;
 
 		templateState.selectedCells = [cell];
 
 	} else {
 
-		const index = templateState.selectedCells.indexOf(cell);
+		// 開始セルと終了セルの座標を取得する。
+		const startRow = Number(selectionStartCell.dataset.row);
+		const startColumn = Number(selectionStartCell.dataset.column);
 
-		if (index >= 0) {
-			templateState.selectedCells.splice(index, 1);
-		} else {
-			templateState.selectedCells.push(cell);
-		}
+		const endRow = Number(cell.dataset.row);
+		const endColumn = Number(cell.dataset.column);
+
+		const minRow = Math.min(startRow, endRow);
+		const maxRow = Math.max(startRow, endRow);
+
+		const minColumn = Math.min(startColumn, endColumn);
+		const maxColumn = Math.max(startColumn, endColumn);
+
+		// 開始セルから終了セルまでの矩形範囲を取得する。
+		templateState.selectedCells = Array.from(
+			templateState.grid.querySelectorAll(".template-cell")
+		).filter(target => {
+
+			const row = Number(target.dataset.row);
+			const column = Number(target.dataset.column);
+
+			return row >= minRow &&
+				row <= maxRow &&
+				column >= minColumn &&
+				column <= maxColumn;
+		});
+
+		// 次の選択に備えて開始セルをリセットする。
+		selectionStartCell = null;
 	}
 
-	templateState.grid
-		.querySelectorAll(".template-cell.selected")
-		.forEach(selected => selected.classList.remove("selected"));
-
+	// 選択状態を画面に反映する。
 	templateState.selectedCells.forEach(selected => {
 		selected.classList.add("selected");
 	});
 
-	templateState.selectedCell =
-		templateState.selectedCells[
-		templateState.selectedCells.length - 1
-		] ?? null;
+	// 最後にクリックしたセルを編集対象にする。
+	templateState.selectedCell = cell;
 
-	// 最後に選択したセルの装飾値をツールバーへ反映する。
+	// 選択セルの装飾値をツールバーへ反映する。
 	restoreCellStyle(templateState.selectedCell);
 
 	// 選択セルが属する行高・列幅をツールバーへ反映する。
