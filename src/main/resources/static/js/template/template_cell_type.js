@@ -26,6 +26,13 @@ function updateCellDisplay(
 	cell.className = `template-cell ${cellType.toLowerCase()}`;
 	cell.dataset.cellType = cellType;
 
+	// セル種類変更後も既存の文字装飾を維持する。
+	// DBの文字サイズは編集画面では5倍で表示する。
+	if (cell.style.fontSize) {
+		const fontSize = Number.parseFloat(cell.style.fontSize);
+		cell.style.fontSize = `${fontSize * 5}px`;
+	}
+
 	delete cell.dataset.cellContent;
 	delete cell.dataset.variableName;
 

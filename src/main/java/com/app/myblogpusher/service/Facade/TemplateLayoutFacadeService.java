@@ -158,6 +158,15 @@ public class TemplateLayoutFacadeService {
 	}
 
 	/**
+	 * 未登録の空白セルを一括登録する。
+	 *
+	 * 空白セルの登録処理はセル保存サービスへ委譲する。
+	 */
+	public void registerEmptyCells(Long templateId) {
+		templateCellSaveService.registerEmptyCells(templateId);
+	}
+
+	/**
 	 * 既存セルの種類・内容・装飾を更新する。
 	 *
 	 * セルの更新処理はセル保存サービスへ委譲する。

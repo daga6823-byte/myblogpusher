@@ -26,127 +26,93 @@ import { createGridResizeHandles } from "./template_grid_resize_handles.js";
  */
 export function restoreGrid(options = null) {
 
-    const isPreview = options !== null;
+	const isPreview = options !== null;
 
-    const grid = isPreview
-        ? options.grid
-        : templateState.grid;
+	const grid = isPreview
+		? options.grid
+		: templateState.grid;
 
-    const rows = isPreview
-        ? options.rows
-        : JSON.parse(
-            grid.dataset.rowsJson || grid.dataset.rows || "[]"
-        );
+	const rows = isPreview
+		? options.rows
+		: JSON.parse(
+			grid.dataset.rowsJson || grid.dataset.rows || "[]"
+		);
 
-    const columns = isPreview
-        ? options.columns
-        : JSON.parse(
-            grid.dataset.columnsJson || grid.dataset.columns || "[]"
-        );
+	const columns = isPreview
+		? options.columns
+		: JSON.parse(
+			grid.dataset.columnsJson || grid.dataset.columns || "[]"
+		);
 
-    const cells = isPreview
-        ? options.cells
-        : JSON.parse(
-            grid.dataset.cellsJson || grid.dataset.cells || "[]"
-        );
+	const cells = isPreview
+		? options.cells
+		: JSON.parse(
+			grid.dataset.cellsJson || grid.dataset.cells || "[]"
+		);
 
-    if (!grid) {
-        throw new Error("グリッド要素が見つかりません。");
-    }
+	if (!grid) {
+		throw new Error("グリッド要素が見つかりません。");
+	}
 
-    if (!isPreview) {
-        templateState.rowCount = rows.length;
-        templateState.columnCount = columns.length;
-        templateState.selectedCell = null;
-        templateState.selectedCells = [];
-    }
+	if (!isPreview) {
+		templateState.rowCount = rows.length;
+		templateState.columnCount = columns.length;
+		templateState.selectedCell = null;
+		templateState.selectedCells = [];
+	}
 
-    const rowCount = rows.length;
-    const columnCount = columns.length;
+	const rowCount = rows.length;
+	const columnCount = columns.length;
 
-    // セルだけを再生成する。背景画像・背景色の設定は維持する。
-    grid.replaceChildren();
+	// セルだけを再生成する。背景画像・背景色の設定は維持する。
+	grid.replaceChildren();
 
-    if (rowCount === 0 || columnCount === 0) {
-        return;
-    }
+	if (rowCount === 0 || columnCount === 0) {
+		return;
+	}
 
-    const PREVIEW_SCALE = 5;
+	const PREVIEW_SCALE = 5;
 
-    const columnWidths = columns.map(column => {
-        const width = column.width ?? 1;
-        const unit = column.widthUnit ?? "fr";
+	const columnWidths = columns.map(column => {
+		const width = column.width ?? 1;
+		const unit = column.widthUnit ?? "fr";
 
-        return unit === "px"
-            ? `${width * PREVIEW_SCALE}px`
-            : `${width}${unit}`;
-    });
+		return unit === "px"
+			? `${width * PREVIEW_SCALE}px`
+			: `${width}${unit}`;
+	});
 
-    grid.style.gridTemplateColumns = columnWidths.join(" ");
+	grid.style.gridTemplateColumns = columnWidths.join(" ");
 
-    const rowHeights = rows.map(row => {
-        const height = row.height ?? "auto";
-        const unit = row.heightUnit ?? "auto";
+	const rowHeights = rows.map(row => {
+		const height = row.height ?? "auto";
+		const unit = row.heightUnit ?? "auto";
 
-        if (unit === "auto") {
-            return "auto";
-        }
+		if (unit === "auto") {
+			return "auto";
+		}
 
-        return unit === "px"
-            ? `${height * PREVIEW_SCALE}px`
-            : `${height}${unit}`;
-    });
+		return unit === "px"
+			? `${height * PREVIEW_SCALE}px`
+			: `${height}${unit}`;
+	});
 
-    grid.style.gridTemplateRows = rowHeights.join(" ");
-    grid.style.setProperty("--column-count", columnCount);
+	grid.style.gridTemplateRows = rowHeights.join(" ");
+	grid.style.setProperty("--column-count", columnCount);
 
-    const occupied = new Set();
+	// DBから取得したセルをそのまま描画する。
+	cells.forEach(cellData => {
 
-    cells.forEach(cellData => {
-        const row = cellData.rowNumber - 1;
-        const column = cellData.columnNumber - 1;
-        const rowSpan = cellData.rowSpan ?? 1;
-        const columnSpan = cellData.columnSpan ?? 1;
+		grid.appendChild(
 
-        for (let r = row; r < row + rowSpan; r++) {
-            for (let c = column; c < column + columnSpan; c++) {
-                occupied.add(`${r}:${c}`);
-            }
-        }
+			createCellFromData(cellData, !isPreview)
 
-        grid.appendChild(
-            createCellFromData(cellData, !isPreview)
-        );
-    });
+		);
 
-    // DB未登録の空きセルを生成する。
-    for (let row = 0; row < rowCount; row++) {
-        for (let column = 0; column < columnCount; column++) {
-            if (occupied.has(`${row}:${column}`)) {
-                continue;
-            }
+	});
 
-            if (isPreview) {
-                const cell = document.createElement("div");
-
-                cell.className = "template-cell empty";
-                cell.dataset.row = row;
-                cell.dataset.column = column;
-                cell.dataset.cellType = "EMPTY";
-                cell.style.gridRow = `${row + 1}`;
-                cell.style.gridColumn = `${column + 1}`;
-                // 編集画面だけ空きセルの目印を表示する。
-cell.textContent = isPreview ? "" : "空白";
-
-                grid.appendChild(cell);
-            } else {
-                grid.appendChild(createCell(row, column));
-            }
-        }
-    }
-
-    // 編集画面だけサイズ変更ハンドルを生成する。
-    if (!isPreview) {
-        createGridResizeHandles();
-    }
+	// 編集画面だけサイズ変更ハンドルを生成する。
+	if (!isPreview) {
+		createGridResizeHandles();
+	}
 }

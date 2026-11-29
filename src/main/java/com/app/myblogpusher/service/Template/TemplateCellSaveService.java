@@ -5,8 +5,12 @@
  * セルの配置位置、結合範囲、既存セルとの重複を検証して保存する。
  */
 package com.app.myblogpusher.service.Template;
+
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -234,6 +238,73 @@ public class TemplateCellSaveService {
 
 		// 配置・結合範囲・重複検証を含む既存保存処理を利用する。
 		return saveCell(cell);
+	}
+
+	/**
+	 * 未登録の空白セルを一括登録する。
+	 *
+	 * 行・列の全交差位置を確認し、既存セルと結合セルの占有範囲を除いた
+	 * 未登録位置にEMPTYセルを登録する。
+	 */
+	public void registerEmptyCells(Long templateId) {
+
+		if (templateId == null) {
+			throw new IllegalArgumentException("テンプレートIDは必須です。");
+		}
+
+		List<TemplateRowEntity> rows = templateRowRepository
+				.findByTemplateIdOrderByRowNumberAsc(templateId);
+
+		List<TemplateColumnEntity> columns = templateColumnRepository
+				.findByTemplateIdOrderByColumnNumberAsc(templateId);
+
+		List<TemplateCellEntity> existingCells = templateCellQueryService.getCells(templateId);
+
+		Set<String> occupied = new HashSet<>();
+
+		// 既存セルと結合セルの占有範囲を記録する。
+		for (TemplateCellEntity cell : existingCells) {
+
+			int rowSpan = cell.getRowSpan();
+			int columnSpan = cell.getColumnSpan();
+
+			for (int row = cell.getRowNumber(); row < cell.getRowNumber() + rowSpan; row++) {
+
+				for (int column = cell.getColumnNumber(); column < cell.getColumnNumber() + columnSpan; column++) {
+
+					occupied.add(row + ":" + column);
+				}
+			}
+		}
+
+		List<TemplateCellEntity> emptyCells = new ArrayList<>();
+
+		// 未登録位置だけEMPTYセルを作成する。
+		for (TemplateRowEntity row : rows) {
+			for (TemplateColumnEntity column : columns) {
+
+				String position = row.getRowNumber()
+						+ ":" + column.getColumnNumber();
+
+				if (occupied.contains(position)) {
+					continue;
+				}
+
+				TemplateCellEntity cell = new TemplateCellEntity();
+				cell.setTemplateId(templateId);
+				cell.setRowNumber(row.getRowNumber());
+				cell.setColumnNumber(column.getColumnNumber());
+				cell.setRowSpan(1);
+				cell.setColumnSpan(1);
+				cell.setCellType("EMPTY");
+
+				emptyCells.add(cell);
+			}
+		}
+
+		if (!emptyCells.isEmpty()) {
+			templateCellRepository.saveAll(emptyCells);
+		}
 	}
 
 }

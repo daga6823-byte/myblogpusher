@@ -23,61 +23,68 @@ import lombok.RequiredArgsConstructor;
 @Transactional
 public class TemplateSaveService {
 
-    private final TemplateService templateService;
-    private final TemplateLayoutFacadeService templateLayoutFacadeService;
+	private final TemplateService templateService;
+	private final TemplateLayoutFacadeService templateLayoutFacadeService;
 
-    /**
-     * テンプレートを新規作成または更新する。
-     *
-     * 新規作成時はテンプレート本体の登録後に
-     * 初期行・列・セルを登録する。
-     *
-     * @param userId ログインユーザーID
-     * @param template 保存するテンプレート情報
-     * @return 保存したテンプレートID
-     */
-    public Long saveTemplate(Long userId, TemplateEntity template) {
+	/**
+	 * テンプレートを新規作成または更新する。
+	 *
+	 * 新規作成時はテンプレート本体の登録後に
+	 * 初期行・列・セルを登録する。
+	 *
+	 * @param userId ログインユーザーID
+	 * @param template 保存するテンプレート情報
+	 * @return 保存したテンプレートID
+	 */
+	public Long saveTemplate(Long userId, TemplateEntity template) {
 
-        if (template.getTemplateId() != null) {
+		if (template.getTemplateId() != null) {
 
-            TemplateEntity updated = templateService.updateTemplate(
-                    userId,
-                    template);
+			TemplateEntity updated = templateService.updateTemplate(
+					userId,
+					template);
 
-            return updated.getTemplateId();
-        }
+			// 未登録の空白セルを補完する。
+			templateLayoutFacadeService.registerEmptyCells(
+					updated.getTemplateId());
 
-        template.setUserId(userId);
+			return updated.getTemplateId();
+		}
 
-        // テンプレート本体を新規登録する。
-        TemplateEntity saved = templateService.createTemplate(template);
+		template.setUserId(userId);
 
-        Long templateId = saved.getTemplateId();
+		// テンプレート本体を新規登録する。
+		TemplateEntity saved = templateService.createTemplate(template);
 
-        // 初期行を登録する。
-        TemplateRowEntity row = new TemplateRowEntity();
-        row.setTemplateId(templateId);
-        row.setRowNumber(1);
-        row.setHeightUnit("auto");
-        templateLayoutFacadeService.saveRow(row);
+		Long templateId = saved.getTemplateId();
 
-        // 初期列を登録する。
-        TemplateColumnEntity column = new TemplateColumnEntity();
-        column.setTemplateId(templateId);
-        column.setColumnNumber(1);
-        column.setWidthUnit("fr");
-        templateLayoutFacadeService.saveColumn(column);
+		// 初期行を登録する。
+		TemplateRowEntity row = new TemplateRowEntity();
+		row.setTemplateId(templateId);
+		row.setRowNumber(1);
+		row.setHeightUnit("auto");
+		templateLayoutFacadeService.saveRow(row);
 
-        // 初期セルを登録する。
-        TemplateCellEntity cell = new TemplateCellEntity();
-        cell.setTemplateId(templateId);
-        cell.setRowNumber(1);
-        cell.setColumnNumber(1);
-        cell.setRowSpan(1);
-        cell.setColumnSpan(1);
-        cell.setCellType("EMPTY");
-        templateLayoutFacadeService.saveCell(cell);
+		// 初期列を登録する。
+		TemplateColumnEntity column = new TemplateColumnEntity();
+		column.setTemplateId(templateId);
+		column.setColumnNumber(1);
+		column.setWidthUnit("fr");
+		templateLayoutFacadeService.saveColumn(column);
 
-        return templateId;
-    }
+		// 初期セルを登録する。
+		TemplateCellEntity cell = new TemplateCellEntity();
+		cell.setTemplateId(templateId);
+		cell.setRowNumber(1);
+		cell.setColumnNumber(1);
+		cell.setRowSpan(1);
+		cell.setColumnSpan(1);
+		cell.setCellType("EMPTY");
+		templateLayoutFacadeService.saveCell(cell);
+
+		// 未登録の空白セルを補完する。
+		templateLayoutFacadeService.registerEmptyCells(templateId);
+
+		return templateId;
+	}
 }
