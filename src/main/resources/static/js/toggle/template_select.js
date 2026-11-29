@@ -316,6 +316,37 @@ async function selectTemplate(template) {
 }
 
 /**
+ * 選択プレビューと記事挿入用HTMLでは編集用の罫線を非表示にする。
+ * 編集画面本体のグリッド表示には影響させない。
+ */
+function applyTemplateDisplayStyles() {
+	if (document.getElementById("template-display-styles")) {
+		return;
+	}
+
+	const style = document.createElement("style");
+	style.id = "template-display-styles";
+	style.textContent = `
+        .template-preview-grid,
+        .template-article-grid {
+            border: none !important;
+        }
+
+        .template-preview-grid::before,
+        .template-article-grid::before {
+            display: none !important;
+        }
+
+        .template-preview-grid > .template-cell,
+        .template-article-grid > .template-cell {
+            border: none !important;
+        }
+    `;
+
+	document.head.appendChild(style);
+}
+
+/**
  * 選択テンプレートをプレビュー表示する。
  */
 function renderTemplatePreview(result, settings, masterBackgroundColor) {
@@ -345,6 +376,7 @@ function renderTemplatePreview(result, settings, masterBackgroundColor) {
 	// 選択画面ではセル選択イベントやサイズ変更ハンドルは生成しない。
 	const templateElement = document.createElement("div");
 
+	applyTemplateDisplayStyles();
 	templateElement.className = "template-grid template-preview-grid";
 	templateElement.style.display = "grid";
 	templateElement.style.width = "fit-content";
@@ -852,6 +884,10 @@ function insertTemplate() {
 	}
 
 	const clone = templateElement.cloneNode(true);
+
+	// 記事本文では編集用グリッド線を表示しない。
+	clone.classList.remove("template-preview-grid");
+	clone.classList.add("template-article-grid");
 
 	clone.querySelectorAll("button").forEach(button => {
 		button.remove();

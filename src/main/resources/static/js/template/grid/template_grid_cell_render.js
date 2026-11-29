@@ -15,7 +15,7 @@ const PREVIEW_SCALE = 5;
 /**
  * セルの装飾をDBの値から設定する。
  */
-function applyCellStyle(cell, cellData) {
+function applyCellStyle(cell, cellData, previewScale) {
 
 	if (cellData.backgroundColor) {
 		cell.style.backgroundColor = cellData.backgroundColor;
@@ -38,7 +38,7 @@ function applyCellStyle(cell, cellData) {
 		&& cellData.textStrokeWidth > 0) {
 
 		const strokeWidth =
-			cellData.textStrokeWidth * PREVIEW_SCALE;
+			cellData.textStrokeWidth * previewScale;
 
 		const shadows = [];
 
@@ -62,7 +62,7 @@ function applyCellStyle(cell, cellData) {
 
 	if (cellData.fontSize != null) {
 		cell.style.fontSize =
-			`${cellData.fontSize * PREVIEW_SCALE}px`;
+			`${cellData.fontSize * previewScale}px`;
 	}
 
 	if (cellData.fontWeight) {
@@ -86,14 +86,14 @@ function applyCellStyle(cell, cellData) {
 	if (cellData.padding != null) {
 		const unit = cellData.paddingUnit ?? "px";
 		cell.style.padding =
-			`${cellData.padding * PREVIEW_SCALE}${unit}`;
+			`${cellData.padding * previewScale}${unit}`;
 	}
 }
 
 /**
  * セル種別に応じた表示内容を設定する。
  */
-function applyCellContent(cell, cellData) {
+function applyCellContent(cell, cellData, enableSelection) {
 	switch (cellData.cellType) {
 		case "TEXT":
 			cell.dataset.cellContent =
@@ -136,7 +136,9 @@ function applyCellContent(cell, cellData) {
 			break;
 
 		case "EMPTY":
-			cell.textContent = "空白";
+
+			cell.textContent = enableSelection ? "空白" : "";
+
 			break;
 	}
 }
@@ -191,8 +193,12 @@ export function createCellFromData(cellData, enableSelection = true) {
 	cell.style.gridColumn =
 		`${cellData.columnNumber} / span ${columnSpan}`;
 
-	applyCellStyle(cell, cellData);
-	applyCellContent(cell, cellData);
+	// 編集画面は5倍表示、テンプレート選択画面は等倍表示にする。
+	const previewScale = enableSelection ? PREVIEW_SCALE : 1;
+
+	applyCellStyle(cell, cellData, previewScale);
+
+	applyCellContent(cell, cellData, enableSelection);
 
 	cell.className =
 		`template-cell ${cellData.cellType.toLowerCase()}`;

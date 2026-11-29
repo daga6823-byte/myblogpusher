@@ -135,7 +135,8 @@ export function restoreGrid(options = null) {
                 cell.dataset.cellType = "EMPTY";
                 cell.style.gridRow = `${row + 1}`;
                 cell.style.gridColumn = `${column + 1}`;
-                cell.textContent = "空白";
+                // 編集画面だけ空きセルの目印を表示する。
+cell.textContent = isPreview ? "" : "空白";
 
                 grid.appendChild(cell);
             } else {
