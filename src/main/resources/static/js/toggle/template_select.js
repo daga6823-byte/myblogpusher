@@ -659,15 +659,13 @@ function renderVariableInputs(preview, variableInputs, savedCells) {
 		input.value = savedValue;
 
 		const updateDisplay = value => {
-
 			elements.forEach(element => {
+				const displayValue = String(value ?? "").replace(/\\n/g, "\n");
 
-				element.dataset.articleVariableValue = value;
-
-				element.textContent = value;
-
+				element.dataset.articleVariableValue = displayValue;
+				element.textContent = displayValue;
+				element.style.whiteSpace = "pre-wrap";
 			});
-
 		};
 
 		// 保存済みの値を入力欄とプレビューの両方へ反映する。
