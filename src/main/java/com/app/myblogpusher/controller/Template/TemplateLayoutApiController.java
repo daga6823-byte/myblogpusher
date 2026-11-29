@@ -108,7 +108,7 @@ public class TemplateLayoutApiController {
 
 		return ResponseEntity.ok(updatedRow);
 	}
-	
+
 	/**
 	 * 隣接する2行の高さを一括更新する。
 	 */
@@ -148,30 +148,29 @@ public class TemplateLayoutApiController {
 
 		return ResponseEntity.ok(column);
 	}
-	
+
 	/**
 	 * 指定した列の幅を更新する。
 	 */
 	@PostMapping("/column/size")
 	public ResponseEntity<TemplateColumnEntity> updateColumnSize(
-	        @RequestParam Long templateId,
-	        @RequestParam Integer columnNumber,
-	        @RequestParam(required = false) BigDecimal width,
-	        @RequestParam(required = false, defaultValue = "auto") String widthUnit,
-	        HttpSession session) {
+			@RequestParam Long templateId,
+			@RequestParam Integer columnNumber,
+			@RequestParam(required = false) BigDecimal width,
+			@RequestParam(required = false, defaultValue = "auto") String widthUnit,
+			HttpSession session) {
 
-	    getOwnedTemplate(templateId, session);
+		getOwnedTemplate(templateId, session);
 
-	    TemplateColumnEntity updatedColumn =
-	            templateLayoutFacadeService.updateColumnSize(
-	                    templateId,
-	                    columnNumber,
-	                    width,
-	                    widthUnit);
+		TemplateColumnEntity updatedColumn = templateLayoutFacadeService.updateColumnSize(
+				templateId,
+				columnNumber,
+				width,
+				widthUnit);
 
-	    return ResponseEntity.ok(updatedColumn);
+		return ResponseEntity.ok(updatedColumn);
 	}
-	
+
 	/**
 	 * 隣接する2列の幅を一括更新する。
 	 */
@@ -313,97 +312,31 @@ public class TemplateLayoutApiController {
 			@RequestParam(required = false) String textStrokeColor,
 			@RequestParam(required = false) BigDecimal textStrokeWidth,
 			@RequestParam(required = false) String textAlign,
+			@RequestParam(required = false) String verticalAlign,
 			HttpSession session) {
 
 		getOwnedTemplate(templateId, session);
 
-		// 指定テンプレート内から対象セルを取得する。
-		TemplateCellEntity cell = templateLayoutFacadeService.getCells(templateId)
-				.stream()
-				.filter(item -> item.getCellId().equals(cellId))
-				.findFirst()
-				.orElseThrow(() -> new IllegalArgumentException("対象のセルが見つかりません。"));
+		TemplateCellEntity updatedCell = templateLayoutFacadeService.updateCell(
+				templateId,
+				cellId,
+				cellType,
+				cellContent,
+				variableName,
+				imageAssetId,
+				imageWidth,
+				imageHeight,
+				textColor,
+				backgroundColor,
+				clearBackgroundColor,
+				fontSize,
+				clearFontSize,
+				fontWeight,
+				textStrokeColor,
+				textStrokeWidth,
+				textAlign,
+				verticalAlign);
 
-		// セル種類が指定された場合だけ、種類と内容を更新する。
-		if (cellType != null) {
-
-			cell.setCellType(cellType);
-
-			switch (cellType) {
-			case "TEXT":
-				cell.setCellContent(cellContent);
-				cell.setVariableName(null);
-				cell.setImageAssetId(null);
-				cell.setImageWidth(null);
-				cell.setImageHeight(null);
-				break;
-
-			case "VARIABLE":
-				cell.setCellContent(null);
-				cell.setVariableName(variableName);
-				cell.setImageAssetId(null);
-				cell.setImageWidth(null);
-				cell.setImageHeight(null);
-				break;
-
-			case "IMAGE":
-				cell.setCellContent(null);
-				cell.setVariableName(null);
-				cell.setImageAssetId(imageAssetId);
-				cell.setImageWidth(imageWidth);
-				cell.setImageHeight(imageHeight);
-				break;
-
-			case "EMPTY":
-				cell.setCellContent(null);
-				cell.setVariableName(null);
-				cell.setImageAssetId(null);
-				cell.setImageWidth(null);
-				cell.setImageHeight(null);
-				break;
-
-			default:
-				throw new IllegalArgumentException("不正なセル種類です。");
-			}
-		}
-
-		// 装飾項目は指定されたものだけ更新する。
-		if (textColor != null) {
-			cell.setTextColor(textColor);
-		}
-
-		// 背景色の解除が指定された場合はNULLを保存する。
-		if (clearBackgroundColor) {
-		    cell.setBackgroundColor(null);
-		} else if (backgroundColor != null) {
-		    cell.setBackgroundColor(backgroundColor);
-		}
-
-		if (clearFontSize) {
-			cell.setFontSize(null);
-		} else if (fontSize != null) {
-			cell.setFontSize(fontSize);
-		}
-
-		if (fontWeight != null) {
-			cell.setFontWeight(fontWeight);
-		}
-
-		if (textStrokeColor != null) {
-			cell.setTextStrokeColor(textStrokeColor);
-		}
-
-		if (textStrokeWidth != null) {
-			cell.setTextStrokeWidth(textStrokeWidth);
-		}
-
-		if (textAlign != null) {
-			cell.setTextAlign(textAlign);
-		}
-
-		// 既存のレイアウト保存処理を利用する。
-		templateLayoutFacadeService.saveCell(cell);
-
-		return ResponseEntity.ok(cell);
+		return ResponseEntity.ok(updatedCell);
 	}
 }

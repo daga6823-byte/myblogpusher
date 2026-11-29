@@ -124,7 +124,7 @@ public class TemplateLayoutFacadeService {
 		return templateColumnLayoutService.updateColumnSize(
 				templateId, columnNumber, width, widthUnit);
 	}
-	
+
 	/**
 	 * 隣接する2列の幅を一括更新する。
 	 *
@@ -155,6 +155,52 @@ public class TemplateLayoutFacadeService {
 	 */
 	public TemplateCellEntity saveCell(TemplateCellEntity cell) {
 		return templateCellSaveService.saveCell(cell);
+	}
+
+	/**
+	 * 既存セルの種類・内容・装飾を更新する。
+	 *
+	 * セルの更新処理はセル保存サービスへ委譲する。
+	 */
+	public TemplateCellEntity updateCell(
+			Long templateId,
+			Long cellId,
+			String cellType,
+			String cellContent,
+			String variableName,
+			Long imageAssetId,
+			BigDecimal imageWidth,
+			BigDecimal imageHeight,
+			String textColor,
+			String backgroundColor,
+			boolean clearBackgroundColor,
+			BigDecimal fontSize,
+			boolean clearFontSize,
+			String fontWeight,
+			String textStrokeColor,
+			BigDecimal textStrokeWidth,
+			String textAlign,
+			String verticalAlign) {
+
+		return templateCellSaveService.updateCell(
+				templateId,
+				cellId,
+				cellType,
+				cellContent,
+				variableName,
+				imageAssetId,
+				imageWidth,
+				imageHeight,
+				textColor,
+				backgroundColor,
+				clearBackgroundColor,
+				fontSize,
+				clearFontSize,
+				fontWeight,
+				textStrokeColor,
+				textStrokeWidth,
+				textAlign,
+				verticalAlign);
 	}
 
 	/**

@@ -5,7 +5,7 @@
  * セルの配置位置、結合範囲、既存セルとの重複を検証して保存する。
  */
 package com.app.myblogpusher.service.Template;
-
+import java.math.BigDecimal;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -111,4 +111,129 @@ public class TemplateCellSaveService {
 
 		return templateCellRepository.save(cell);
 	}
+
+	/**
+	 * 既存セルの種類・内容・装飾を更新する。
+	 *
+	 * セルの取得、種類変更に伴う不要情報のクリア、
+	 * 装飾設定の反映を行い、既存の保存処理へ委譲する。
+	 */
+	public TemplateCellEntity updateCell(
+			Long templateId,
+			Long cellId,
+			String cellType,
+			String cellContent,
+			String variableName,
+			Long imageAssetId,
+			BigDecimal imageWidth,
+			BigDecimal imageHeight,
+			String textColor,
+			String backgroundColor,
+			boolean clearBackgroundColor,
+			BigDecimal fontSize,
+			boolean clearFontSize,
+			String fontWeight,
+			String textStrokeColor,
+			BigDecimal textStrokeWidth,
+			String textAlign,
+			String verticalAlign) {
+
+		if (templateId == null || cellId == null) {
+			throw new IllegalArgumentException(
+					"テンプレートIDとセルIDは必須です。");
+		}
+
+		// 指定テンプレートに属する既存セルを取得する。
+		TemplateCellEntity cell = templateCellQueryService
+				.getCells(templateId)
+				.stream()
+				.filter(item -> cellId.equals(item.getCellId()))
+				.findFirst()
+				.orElseThrow(() -> new IllegalArgumentException("対象のセルが見つかりません。"));
+
+		// セル種類が指定された場合だけ種類と内容を更新する。
+		if (cellType != null) {
+
+			cell.setCellType(cellType);
+
+			switch (cellType) {
+			case "TEXT":
+				cell.setCellContent(cellContent);
+				cell.setVariableName(null);
+				cell.setImageAssetId(null);
+				cell.setImageWidth(null);
+				cell.setImageHeight(null);
+				break;
+
+			case "VARIABLE":
+				cell.setCellContent(null);
+				cell.setVariableName(variableName);
+				cell.setImageAssetId(null);
+				cell.setImageWidth(null);
+				cell.setImageHeight(null);
+				break;
+
+			case "IMAGE":
+				cell.setCellContent(null);
+				cell.setVariableName(null);
+				cell.setImageAssetId(imageAssetId);
+				cell.setImageWidth(imageWidth);
+				cell.setImageHeight(imageHeight);
+				break;
+
+			case "EMPTY":
+				cell.setCellContent(null);
+				cell.setVariableName(null);
+				cell.setImageAssetId(null);
+				cell.setImageWidth(null);
+				cell.setImageHeight(null);
+				break;
+
+			default:
+				throw new IllegalArgumentException(
+						"不正なセル種類です。");
+			}
+		}
+
+		// 指定された装飾項目だけを更新する。
+		if (textColor != null) {
+			cell.setTextColor(textColor);
+		}
+
+		if (clearBackgroundColor) {
+			cell.setBackgroundColor(null);
+		} else if (backgroundColor != null) {
+			cell.setBackgroundColor(backgroundColor);
+		}
+
+		if (clearFontSize) {
+			cell.setFontSize(null);
+		} else if (fontSize != null) {
+			cell.setFontSize(fontSize);
+		}
+
+		if (fontWeight != null) {
+			cell.setFontWeight(fontWeight);
+		}
+
+		if (textStrokeColor != null) {
+			cell.setTextStrokeColor(textStrokeColor);
+		}
+
+		if (textStrokeWidth != null) {
+			cell.setTextStrokeWidth(textStrokeWidth);
+		}
+
+		if (textAlign != null) {
+			cell.setTextAlign(textAlign);
+		}
+
+		if (verticalAlign != null) {
+			cell.setVerticalAlign(verticalAlign);
+		}
+
+		// 配置・結合範囲・重複検証を含む既存保存処理を利用する。
+		return saveCell(cell);
+	}
+
 }

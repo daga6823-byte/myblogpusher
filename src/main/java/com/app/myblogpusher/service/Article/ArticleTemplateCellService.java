@@ -54,14 +54,39 @@ public class ArticleTemplateCellService {
 
 		LocalDateTime now = LocalDateTime.now();
 
-		for (ArticleTemplateCellEntity cell : cells) {
-			prepareCell(cell, userId, workId, null, templateId, now);
+		List<ArticleTemplateCellEntity> saveCells = new java.util.ArrayList<>();
+
+		for (ArticleTemplateCellEntity source : cells) {
+
+			ArticleTemplateCellEntity entity = articleTemplateCellRepository
+					.findByUserIdAndWorkIdAndCellId(
+							userId, workId, source.getCellId())
+					.orElseGet(ArticleTemplateCellEntity::new);
+
+			boolean isNew = entity.getId() == null;
+
+			entity.setUserId(userId);
+			entity.setWorkId(workId);
+			entity.setArticleId(null);
+			entity.setTemplateId(templateId);
+			entity.setCellId(source.getCellId());
+
+			// 記事固有の設定値を上書きする。
+			// nullも反映し、セル種類変更時に古い設定を残さない。
+			entity.setVariableValue(source.getVariableValue());
+			entity.setImageAssetId(source.getImageAssetId());
+
+			if (isNew) {
+				entity.setCreateDate(now);
+			}
+
+			entity.setUpdateDate(now);
+
+			saveCells.add(entity);
 		}
 
-		articleTemplateCellRepository.deleteByUserIdAndWorkId(userId, workId);
-
-		if (!cells.isEmpty()) {
-			articleTemplateCellRepository.saveAll(cells);
+		if (!saveCells.isEmpty()) {
+			articleTemplateCellRepository.saveAll(saveCells);
 		}
 	}
 
@@ -84,24 +109,47 @@ public class ArticleTemplateCellService {
 	 */
 	@Transactional
 	public void saveArticleCells(Long userId, Long articleId, Long templateId,
-	        List<ArticleTemplateCellEntity> cells) {
-	    validateSaveParameters(userId, templateId, cells);
+			List<ArticleTemplateCellEntity> cells) {
+		validateSaveParameters(userId, templateId, cells);
 
-	    if (articleId == null) {
-	        throw new IllegalArgumentException("記事IDは必須です。");
-	    }
+		if (articleId == null) {
+			throw new IllegalArgumentException("記事IDは必須です。");
+		}
 
-	    LocalDateTime now = LocalDateTime.now();
+		LocalDateTime now = LocalDateTime.now();
 
-	    for (ArticleTemplateCellEntity cell : cells) {
-	        prepareCell(cell, userId, null, articleId, templateId, now);
-	    }
+		List<ArticleTemplateCellEntity> saveCells = new java.util.ArrayList<>();
 
-	    articleTemplateCellRepository.deleteByUserIdAndArticleId(userId, articleId);
+		for (ArticleTemplateCellEntity source : cells) {
 
-	    if (!cells.isEmpty()) {
-	        articleTemplateCellRepository.saveAll(cells);
-	    }
+			ArticleTemplateCellEntity entity = articleTemplateCellRepository
+					.findByUserIdAndArticleIdAndCellId(
+							userId, articleId, source.getCellId())
+					.orElseGet(ArticleTemplateCellEntity::new);
+
+			boolean isNew = entity.getId() == null;
+
+			entity.setUserId(userId);
+			entity.setWorkId(null);
+			entity.setArticleId(articleId);
+			entity.setTemplateId(templateId);
+			entity.setCellId(source.getCellId());
+
+			entity.setVariableValue(source.getVariableValue());
+			entity.setImageAssetId(source.getImageAssetId());
+
+			if (isNew) {
+				entity.setCreateDate(now);
+			}
+
+			entity.setUpdateDate(now);
+
+			saveCells.add(entity);
+		}
+
+		if (!saveCells.isEmpty()) {
+			articleTemplateCellRepository.saveAll(saveCells);
+		}
 	}
 
 	/**
@@ -142,14 +190,14 @@ public class ArticleTemplateCellService {
 	 * 保存するセル情報に所有者・記事・テンプレート情報を設定する
 	 */
 	private void prepareCell(ArticleTemplateCellEntity cell, Long userId, Long workId, Long articleId,
-	        Long templateId, LocalDateTime now) {
-	    cell.setId(null);
-	    cell.setUserId(userId);
-	    cell.setWorkId(workId);
-	    cell.setArticleId(articleId);
-	    cell.setTemplateId(templateId);
-	    cell.setCreateDate(now);
-	    cell.setUpdateDate(now);
+			Long templateId, LocalDateTime now) {
+		cell.setId(null);
+		cell.setUserId(userId);
+		cell.setWorkId(workId);
+		cell.setArticleId(articleId);
+		cell.setTemplateId(templateId);
+		cell.setCreateDate(now);
+		cell.setUpdateDate(now);
 	}
 
 	/**
