@@ -593,37 +593,64 @@ function renderVariableInputs(preview, variableInputs, savedCells) {
 		variableMap.get(variableName).push(element);
 	});
 
+	// 保存済みデータは変数名ではなくセルIDで特定する。
+	const savedCellMap = new Map(
+		(savedCells ?? []).map(cell => [
+			String(cell.cellId),
+			cell
+		])
+	);
+
 	variableMap.forEach((elements, variableName) => {
-		const savedCell = savedCells?.find(
-			cell => cell.variableName === variableName
-		);
+
+		// 同じ変数名のセルのうち、保存値が存在するセルを取得する。
+		const savedCell = elements
+			.map(element => savedCellMap.get(
+				String(element.dataset.cellId)
+			))
+			.find(cell => cell != null);
 
 		const savedValue = savedCell?.variableValue ?? "";
 
 		const label = document.createElement("label");
+
 		label.textContent = variableName;
 
 		const input = document.createElement("input");
+
 		input.type = "text";
+
 		input.name = "templateVariable_" + variableName;
+
 		input.placeholder = `「${variableName}」の値を入力`;
+
 		input.value = savedValue;
 
 		const updateDisplay = value => {
+
 			elements.forEach(element => {
+
 				element.dataset.articleVariableValue = value;
+
 				element.textContent = value;
+
 			});
+
 		};
 
+		// 保存済みの値を入力欄とプレビューの両方へ反映する。
 		updateDisplay(savedValue);
 
 		input.addEventListener("input", () => {
+
 			updateDisplay(input.value);
+
 		});
 
 		label.appendChild(input);
+
 		variableInputs.appendChild(label);
+
 	});
 }
 
