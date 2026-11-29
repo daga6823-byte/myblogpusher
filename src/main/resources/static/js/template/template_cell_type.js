@@ -152,7 +152,8 @@ export async function changeCellType(cellType, values = {}) {
 			cellType,
 			displayContent,
 			values.imageUrl,
-			values.imageWidth
+			values.imageWidth,
+			values.variableName
 		);
 
 	} catch (error) {
