@@ -260,13 +260,13 @@ public class TemplateRenderService {
 
 		if ("TEXT".equals(cellType)) {
 
-			html.append(escapeHtml(cell.getCellContent()));
+		    html.append(escapeHtmlWithLineBreaks(cell.getCellContent()));
 
 		} else if ("VARIABLE".equals(cellType)) {
 
-			if (articleCell != null) {
-				html.append(escapeHtml(articleCell.getVariableValue()));
-			}
+		    if (articleCell != null) {
+		        html.append(escapeHtmlWithLineBreaks(articleCell.getVariableValue()));
+		    }
 
 		} else if ("EMPTY".equals(cellType)) {
 			// 位置調整用の空セル。要素は残す。
@@ -602,6 +602,24 @@ public class TemplateRenderService {
 				.replace(">", "&gt;")
 				.replace("\"", "&quot;")
 				.replace("'", "&#39;");
+	}
+	
+	/**
+	 * HTML出力用にエスケープし、改行コードをHTMLの改行要素に変換する。
+	 */
+	private String escapeHtmlWithLineBreaks(String value) {
+
+	    if (value == null) {
+	        return "";
+	    }
+
+	    return escapeHtml(value)
+	            .replace("\\r\\n", "<br>")
+	            .replace("\\n", "<br>")
+	            .replace("\\r", "<br>")
+	            .replace("\r\n", "<br>")
+	            .replace("\n", "<br>")
+	            .replace("\r", "<br>");
 	}
 
 	/**

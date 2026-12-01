@@ -48,15 +48,27 @@
 
 /* テンプレート全体 */
 #articleContentPreview .mbp-template {
+
 	position: relative;
+
 	display: grid;
-	grid-template-columns: max-content;
-	width: fit-content;
+
+	grid-template-columns: minmax(0, 1fr);
+
+	width: 100%;
+
+	max-width: 100%;
+
 	height: fit-content;
+
 	box-sizing: border-box;
+
 	padding: 0;
+
 	border: none;
+
 	gap: 0;
+
 }
 
 /* 行ごとの独立グリッド */
