@@ -45,3 +45,65 @@
 	object-fit: contain;
 
 }
+
+/* テンプレート全体 */
+#articleContentPreview .mbp-template {
+	position: relative;
+	display: grid;
+	grid-template-columns: max-content;
+	width: fit-content;
+	height: fit-content;
+	box-sizing: border-box;
+	padding: 0;
+	border: none;
+	gap: 0;
+}
+
+/* 行ごとの独立グリッド */
+#articleContentPreview .mbp-template-row {
+	display: grid;
+	min-width: 0;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+	border: none;
+	gap: 0;
+}
+
+/* セル */
+#articleContentPreview .mbp-template-cell {
+	position: relative;
+	box-sizing: border-box;
+	min-width: 0;
+	min-height: 0;
+	border: none !important;
+	outline: none !important;
+	cursor: default;
+}
+
+/* 行またぎ結合セル */
+#articleContentPreview .mbp-template-merged-cell {
+	position: absolute;
+	z-index: 1;
+}
+
+/* 空セル */
+#articleContentPreview .mbp-template-cell.empty {
+	color: transparent;
+	background-color: transparent;
+}
+
+/* 画像 */
+#articleContentPreview .mbp-template-image-placeholder {
+	width: 100%;
+	min-height: 0;
+	border: none;
+	box-sizing: border-box;
+}
+
+#articleContentPreview .mbp-template-image-placeholder img {
+	display: block;
+	max-width: 100%;
+	max-height: 100%;
+	object-fit: contain;
+}

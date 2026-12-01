@@ -23,9 +23,11 @@ public class PublishPreviewForm {
 	/** 投稿前確認画面に表示するHTML */
 	private String previewHtml;
 
+	/** 投稿前確認画面に表示するテンプレートCSS */
+	private String previewCss;
+
 	private String slug;
 	private String thumbnailUrl;
 	private String repoOwner;
 	private String repoName;
-
 }

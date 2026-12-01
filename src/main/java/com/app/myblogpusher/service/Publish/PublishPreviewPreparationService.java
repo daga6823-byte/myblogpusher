@@ -9,15 +9,20 @@
  */
 package com.app.myblogpusher.service.Publish;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
 import com.app.myblogpusher.entity.UserRepositoryEntity;
 import com.app.myblogpusher.entity.Article.ArticleEntity;
+import com.app.myblogpusher.entity.Article.ArticleTemplateCellEntity;
+import com.app.myblogpusher.entity.Article.ArticleTemplateEntity;
 import com.app.myblogpusher.entity.Article.ArticleWorkEntity;
 import com.app.myblogpusher.repository.UserRepositoryRepository;
 import com.app.myblogpusher.service.Article.ArticleService;
+import com.app.myblogpusher.service.Article.ArticleTemplateCellService;
+import com.app.myblogpusher.service.Article.ArticleTemplateService;
 import com.app.myblogpusher.service.Article.ArticleWorkService;
 
 @Service
@@ -27,6 +32,8 @@ public class PublishPreviewPreparationService {
 	private final ArticleService articleService;
 	private final UserRepositoryRepository userRepositoryRepository;
 	private final PublishPreviewService publishPreviewService;
+	private final ArticleTemplateService articleTemplateService;
+	private final ArticleTemplateCellService articleTemplateCellService;
 
 	/**
 	 * 投稿確認画面の準備に必要な依存関係を設定する。
@@ -35,11 +42,15 @@ public class PublishPreviewPreparationService {
 			ArticleWorkService articleWorkService,
 			ArticleService articleService,
 			UserRepositoryRepository userRepositoryRepository,
-			PublishPreviewService publishPreviewService) {
+			PublishPreviewService publishPreviewService,
+			ArticleTemplateService articleTemplateService,
+			ArticleTemplateCellService articleTemplateCellService) {
 		this.articleWorkService = articleWorkService;
 		this.articleService = articleService;
 		this.userRepositoryRepository = userRepositoryRepository;
 		this.publishPreviewService = publishPreviewService;
+		this.articleTemplateService = articleTemplateService;
+		this.articleTemplateCellService = articleTemplateCellService;
 	}
 
 	/**
@@ -51,8 +62,8 @@ public class PublishPreviewPreparationService {
 	 * @return 保存前のワークと投稿済み記事
 	 */
 	public ExistingArticleData findExistingArticleData(
-	        Long workId,
-	        Long userId) {
+			Long workId,
+			Long userId) {
 
 		// 新規記事の場合は、引き継ぎ元のデータがない状態を返す。
 		if (workId == null) {
@@ -163,6 +174,15 @@ public class PublishPreviewPreparationService {
 					: null;
 		}
 
+		// 記事に設定されているテンプレートを取得する。
+		ArticleTemplateEntity articleTemplate = articleTemplateService
+				.findByWorkId(userId, savedWorkId)
+				.orElse(null);
+
+		// 記事固有のセル設定を取得する。
+		List<ArticleTemplateCellEntity> articleTemplateCells = articleTemplateCellService.findByWorkId(userId,
+				savedWorkId);
+
 		// 保存後のカテゴリーグループIDと既存情報から確認画面のデータを生成する。
 		PublishPreviewService.PublishPreviewData previewData = publishPreviewService.createPreviewData(
 				savedWorkId,
@@ -173,7 +193,9 @@ public class PublishPreviewPreparationService {
 				existingArticle,
 				repo,
 				primarySlug,
-				fallbackSlug);
+				fallbackSlug,
+				articleTemplate,
+				articleTemplateCells);
 
 		return PreparationResult.success(previewData);
 	}

@@ -1,4 +1,5 @@
 /**
+ * publish.preview.js
  * 英単語辞典への登録とスラッグの再生成を担当するJavaScript
  *
  * 形態素解析結果の単語を英語辞書へ登録し、
@@ -270,4 +271,100 @@ if (publishBackButton) {
 			alert('スラッグを保存できませんでした。');
 		}
 	});
+}
+
+/**
+ * 投稿前確認画面の行またぎ結合セルの位置とサイズを設定する。
+ *
+ * ブラウザで計算された実際の列幅・行高・トラック間隔を使用する。
+ */
+function restorePublishMergedCells() {
+
+	document.querySelectorAll('.mbp-template').forEach(grid => {
+
+		const rows = Array.from(
+			grid.querySelectorAll(':scope > .mbp-template-row')
+		);
+
+		const mergedCells = grid.querySelectorAll(
+			':scope > .mbp-template-merged-cell'
+		);
+
+		if (mergedCells.length === 0) {
+			return;
+		}
+
+		const gridStyle = getComputedStyle(grid);
+
+		const rowHeights = gridStyle.gridTemplateRows
+			.split(/\s+/)
+			.map(parseFloat);
+
+		const rowGap = parseFloat(gridStyle.rowGap) || 0;
+
+		const gridRect = grid.getBoundingClientRect();
+
+		mergedCells.forEach(cell => {
+
+			const rowNumber = Number(cell.dataset.rowNumber);
+			const columnNumber = Number(cell.dataset.columnNumber);
+			const rowSpan = Number(cell.dataset.rowSpan);
+			const columnSpan = Number(cell.dataset.columnSpan);
+
+			const rowIndex = rows.findIndex(row =>
+				Number(row.dataset.rowNumber) === rowNumber
+			);
+
+			if (
+				rowIndex < 0
+				|| columnNumber < 1
+				|| rowSpan < 1
+				|| columnSpan < 1
+			) {
+				return;
+			}
+
+			const row = rows[rowIndex];
+			const rowStyle = getComputedStyle(row);
+			const rowRect = row.getBoundingClientRect();
+
+			const columnWidths = rowStyle.gridTemplateColumns
+				.split(/\s+/)
+				.map(parseFloat);
+
+			const columnGap = parseFloat(rowStyle.columnGap) || 0;
+
+			// 開始列より前の列幅と列間隔を合計する
+			const left = columnWidths
+				.slice(0, columnNumber - 1)
+				.reduce((total, width) => total + width, 0)
+				+ Math.max(0, columnNumber - 1) * columnGap;
+
+			// 結合範囲の列幅と列間隔を合計する
+			const width = columnWidths
+				.slice(
+					columnNumber - 1,
+					columnNumber - 1 + columnSpan
+				)
+				.reduce((total, size) => total + size, 0)
+				+ Math.max(0, columnSpan - 1) * columnGap;
+
+			// 開始行より前の位置は実際の行位置から取得する
+			const top = rowRect.top - gridRect.top;
+
+			// 結合範囲の行高と行間隔を合計する
+			const height = rowHeights
+				.slice(rowIndex, rowIndex + rowSpan)
+				.reduce((total, size) => total + size, 0)
+				+ Math.max(0, rowSpan - 1) * rowGap;
+
+			cell.style.left = `${rowRect.left - gridRect.left + left}px`;
+			cell.style.top = `${top}px`;
+			cell.style.width = `${width}px`;
+			cell.style.height = `${height}px`;
+
+		});
+
+	});
+
 }

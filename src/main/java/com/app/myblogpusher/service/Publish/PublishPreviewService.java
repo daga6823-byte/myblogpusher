@@ -7,7 +7,9 @@
  * 記事の保存やGitHubへの投稿処理は担当しない。
  */
 package com.app.myblogpusher.service.Publish;
+
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Service;
 
@@ -15,7 +17,12 @@ import com.app.myblogpusher.dto.SlugAnalysisDto;
 import com.app.myblogpusher.dto.Publish.PublishPreviewForm;
 import com.app.myblogpusher.entity.UserRepositoryEntity;
 import com.app.myblogpusher.entity.Article.ArticleEntity;
+import com.app.myblogpusher.entity.Article.ArticleTemplateCellEntity;
+import com.app.myblogpusher.entity.Article.ArticleTemplateEntity;
 import com.app.myblogpusher.entity.Article.ArticleWorkEntity;
+import com.app.myblogpusher.service.Facade.TemplateLayoutFacadeService;
+import com.app.myblogpusher.service.Image.ImageAssetQueryService;
+import com.app.myblogpusher.service.Template.TemplateRenderService;
 import com.app.myblogpusher.util.SlugUtil;
 import com.vladsch.flexmark.html.HtmlRenderer;
 import com.vladsch.flexmark.parser.Parser;
@@ -24,12 +31,20 @@ import com.vladsch.flexmark.parser.Parser;
 public class PublishPreviewService {
 
 	private final SlugUtil slugUtil;
+	private final TemplateRenderService templateRenderService;
+	private final ImageAssetQueryService imageAssetQueryService;
 
 	/**
 	 * スラッグ解析・生成に使用するサービスを受け取る。
 	 */
-	public PublishPreviewService(SlugUtil slugUtil) {
+	public PublishPreviewService(SlugUtil slugUtil,
+			TemplateRenderService templateRenderService,
+			TemplateLayoutFacadeService templateLayoutFacadeService,
+			ImageAssetQueryService imageAssetQueryService) {
+
 		this.slugUtil = slugUtil;
+		this.templateRenderService = templateRenderService;
+		this.imageAssetQueryService = imageAssetQueryService;
 	}
 
 	/**
@@ -58,7 +73,9 @@ public class PublishPreviewService {
 			ArticleEntity existingArticle,
 			UserRepositoryEntity repo,
 			String primarySlug,
-			String fallbackSlug) {
+			String fallbackSlug,
+			ArticleTemplateEntity articleTemplate,
+			List<ArticleTemplateCellEntity> articleTemplateCells) {
 
 		// タイトルからスラッグ候補の解析結果を生成する。
 		List<SlugAnalysisDto> analysis = slugUtil.analyzeSlug(title);
@@ -83,8 +100,40 @@ public class PublishPreviewService {
 		// 投稿用Markdown本文は加工せず、そのまま保持する
 		form.setArticleContent(content);
 
-		// プレビュー表示用HTMLだけを生成する
-		form.setPreviewHtml(convertToPreviewHtml(content));
+		// テンプレート未設定なら従来のMarkdownプレビューを使用する。
+		if (articleTemplate == null
+				|| articleTemplate.getTemplateId() == null) {
+
+			form.setPreviewHtml(convertToPreviewHtml(content));
+			form.setPreviewCss(null);
+
+		} else {
+			Long templateId = articleTemplate.getTemplateId();
+
+			String backgroundImageUrl = null;
+			if (articleTemplate.getBackgroundImageAssetId() != null) {
+				backgroundImageUrl = imageAssetQueryService.getImageUrl(
+						work.getUserId(),
+						articleTemplate.getBackgroundImageAssetId());
+			}
+
+			Map<String, String> templateData = templateRenderService.generate(
+					work.getUserId(),
+					templateId,
+					backgroundImageUrl,
+					articleTemplateCells);
+
+			String previewCss = templateData.get("css");
+
+			if (articleTemplate.getBackgroundColor() != null
+					&& !articleTemplate.getBackgroundColor().isBlank()) {
+				previewCss += "\n.mbp-template-" + templateId + " {"
+						+ "background-color:" + articleTemplate.getBackgroundColor() + ";}";
+			}
+
+			form.setPreviewHtml(templateData.get("html"));
+			form.setPreviewCss(previewCss);
+		}
 		form.setCategoryId(categoryId);
 		form.setSlug(slug);
 

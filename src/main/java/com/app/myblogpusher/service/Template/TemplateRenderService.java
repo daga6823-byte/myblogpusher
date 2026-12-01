@@ -10,6 +10,7 @@
 package com.app.myblogpusher.service.Template;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,11 +18,13 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.app.myblogpusher.entity.Article.ArticleTemplateCellEntity;
 import com.app.myblogpusher.entity.Template.TemplateCellEntity;
 import com.app.myblogpusher.entity.Template.TemplateColumnEntity;
 import com.app.myblogpusher.entity.Template.TemplateEntity;
 import com.app.myblogpusher.entity.Template.TemplateRowEntity;
 import com.app.myblogpusher.service.Facade.TemplateLayoutFacadeService;
+import com.app.myblogpusher.service.Image.ImageAssetQueryService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -32,6 +35,7 @@ public class TemplateRenderService {
 
 	private final TemplateService templateService;
 	private final TemplateLayoutFacadeService templateLayoutFacadeService;
+	private final ImageAssetQueryService imageAssetQueryService;
 
 	/**
 	 * テンプレートのHTMLとCSSを生成する。
@@ -45,7 +49,7 @@ public class TemplateRenderService {
 	}
 
 	/**
-	 * 記事ごとの背景画像を反映してテンプレートのHTML・CSSを生成する。
+	 * 記事ごとの背景画像とセル設定を反映してテンプレートのHTML・CSSを生成する。
 	 *
 	 * 背景画像URLはHTML側に設定し、共通CSSには含めない。
 	 *
@@ -59,16 +63,54 @@ public class TemplateRenderService {
 			Long templateId,
 			String backgroundImageUrl) {
 
+		return generate(
+				userId,
+				templateId,
+				backgroundImageUrl,
+				List.of());
+	}
+
+	/**
+	 * 記事固有のセル設定を反映してテンプレートのHTML・CSSを生成する。
+	 *
+	 * @param userId ログインユーザーID
+	 * @param templateId テンプレートID
+	 * @param backgroundImageUrl 記事固有の背景画像URL
+	 * @param articleCells 記事固有のセル設定
+	 * @return HTMLとCSS
+	 */
+	public Map<String, String> generate(
+			Long userId,
+			Long templateId,
+			String backgroundImageUrl,
+			List<ArticleTemplateCellEntity> articleCells) {
+
 		TemplateEntity template = templateService.getTemplate(userId, templateId);
 
 		List<TemplateRowEntity> rows = templateLayoutFacadeService.getRows(templateId);
 		List<TemplateColumnEntity> columns = templateLayoutFacadeService.getColumns(templateId);
 		List<TemplateCellEntity> cells = templateLayoutFacadeService.getCells(templateId);
 
+		// セルIDをキーにして記事固有の設定を参照できるようにする。
+		Map<Long, ArticleTemplateCellEntity> articleCellMap = new HashMap<>();
+
+		if (articleCells != null) {
+			for (ArticleTemplateCellEntity articleCell : articleCells) {
+				articleCellMap.put(articleCell.getCellId(), articleCell);
+			}
+		}
+
 		String cssClass = "mbp-template-" + templateId;
 		String cssFileName = generateCssFileName(template);
 
-		String html = generateHtml(cells, cssClass, backgroundImageUrl);
+		String html = generateHtml(
+				rows,
+				cells,
+				cssClass,
+				backgroundImageUrl,
+				articleCellMap,
+				userId);
+
 		String css = generateCss(template, rows, columns, cells, cssClass);
 
 		Map<String, String> result = new HashMap<>();
@@ -103,13 +145,19 @@ public class TemplateRenderService {
 	/**
 	 * テンプレート全体とセルのHTMLを生成する。
 	 *
+	 * 行ごとに独立した列グリッドを生成する。
+	 * 行またぎ結合セルは親グリッド上に配置する。
+	 *
 	 * IMAGEセルは画像を固定せず、記事編集画面で画像を割り当てる
 	 * プレースホルダーとして出力する。
 	 */
 	private String generateHtml(
+			List<TemplateRowEntity> rows,
 			List<TemplateCellEntity> cells,
 			String cssClass,
-			String backgroundImageUrl) {
+			String backgroundImageUrl,
+			Map<Long, ArticleTemplateCellEntity> articleCellMap,
+			Long userId) {
 
 		StringBuilder html = new StringBuilder();
 
@@ -125,31 +173,51 @@ public class TemplateRenderService {
 
 		html.append(">");
 
+		// 通常セルを行ごとのグリッドに配置する。
+		for (TemplateRowEntity row : rows) {
+			Integer rowNumber = row.getRowNumber();
+
+			html.append("<div class=\"mbp-template-row mbp-row-")
+					.append(rowNumber)
+					.append("\" data-row-number=\"")
+					.append(rowNumber)
+					.append("\">");
+
+			for (TemplateCellEntity cell : cells) {
+				if (!rowNumber.equals(cell.getRowNumber())) {
+					continue;
+				}
+
+				if (cell.getRowSpan() != null && cell.getRowSpan() > 1) {
+					continue;
+				}
+
+				appendCellHtml(html, cell, articleCellMap, userId);
+			}
+
+			html.append("</div>");
+		}
+
+		// 行またぎ結合セルを親グリッドに配置する。
 		for (TemplateCellEntity cell : cells) {
+			if (cell.getRowSpan() == null || cell.getRowSpan() <= 1) {
+				continue;
+			}
 
 			html.append("<div class=\"mbp-template-cell mbp-cell-")
 					.append(cell.getCellId())
+					.append(" mbp-template-merged-cell\"")
+					.append(" data-row-number=\"")
+					.append(cell.getRowNumber())
+					.append("\" data-column-number=\"")
+					.append(cell.getColumnNumber())
+					.append("\" data-row-span=\"")
+					.append(cell.getRowSpan())
+					.append("\" data-column-span=\"")
+					.append(cell.getColumnSpan())
 					.append("\">");
 
-			String cellType = cell.getCellType();
-
-			if ("TEXT".equals(cellType)) {
-
-				html.append(escapeHtml(cell.getCellContent()));
-
-			} else if ("EMPTY".equals(cellType)) {
-
-				// 空セルのため、HTMLには内容を出力しない。
-
-			} else if ("IMAGE".equals(cellType)) {
-
-				// 記事編集画面で画像選択ボタンを表示するための枠。
-				// 画像自体は記事ごとに設定する。
-				html.append("<div class=\"mbp-template-image-placeholder\"")
-						.append(" data-template-image-cell=\"")
-						.append(cell.getCellId())
-						.append("\"></div>");
-			}
+			appendCellContent(html, cell, articleCellMap, userId);
 
 			html.append("</div>");
 		}
@@ -157,6 +225,73 @@ public class TemplateRenderService {
 		html.append("</div>");
 
 		return html.toString();
+	}
+
+	/**
+	 * 通常セルのHTMLを生成する。
+	 */
+	private void appendCellHtml(
+			StringBuilder html,
+			TemplateCellEntity cell,
+			Map<Long, ArticleTemplateCellEntity> articleCellMap,
+			Long userId) {
+
+		html.append("<div class=\"mbp-template-cell mbp-cell-")
+				.append(cell.getCellId())
+				.append("\">");
+
+		appendCellContent(html, cell, articleCellMap, userId);
+
+		html.append("</div>");
+	}
+
+	/**
+	 * セルの内容を生成する。
+	 */
+	private void appendCellContent(
+			StringBuilder html,
+			TemplateCellEntity cell,
+			Map<Long, ArticleTemplateCellEntity> articleCellMap,
+			Long userId) {
+
+		String cellType = cell.getCellType();
+
+		ArticleTemplateCellEntity articleCell = articleCellMap.get(cell.getCellId());
+
+		if ("TEXT".equals(cellType)) {
+
+			html.append(escapeHtml(cell.getCellContent()));
+
+		} else if ("VARIABLE".equals(cellType)) {
+
+			if (articleCell != null) {
+				html.append(escapeHtml(articleCell.getVariableValue()));
+			}
+
+		} else if ("EMPTY".equals(cellType)) {
+			// 位置調整用の空セル。要素は残す。
+
+		} else if ("IMAGE".equals(cellType)) {
+
+			html.append("<div class=\"mbp-template-image-placeholder\"")
+					.append(" data-template-image-cell=\"")
+					.append(cell.getCellId())
+					.append("\">");
+
+			if (articleCell != null
+					&& articleCell.getImageAssetId() != null) {
+
+				String imageUrl = imageAssetQueryService.getImageUrl(
+						userId,
+						articleCell.getImageAssetId());
+
+				html.append("<img src=\"")
+						.append(escapeHtml(imageUrl))
+						.append("\" alt=\"\">");
+			}
+
+			html.append("</div>");
+		}
 	}
 
 	/**
@@ -171,32 +306,96 @@ public class TemplateRenderService {
 
 		StringBuilder css = new StringBuilder();
 
+		// テンプレート全体
 		css.append(".").append(cssClass).append(" {");
 		css.append("display: grid;");
-		css.append("grid-template-columns: ")
-				.append(generateColumnSizes(columns))
-				.append(";");
+		css.append("grid-template-columns: max-content;");
 		css.append("grid-template-rows: ")
 				.append(generateRowSizes(rows))
 				.append(";");
-		css.append("gap: 2px;");
+		css.append("position: relative;");
+		css.append("width: fit-content;");
 		css.append("box-sizing: border-box;");
+		css.append("align-items: stretch;");
 		css.append("background-repeat: no-repeat;");
 		css.append("background-position: center;");
 		css.append("background-size: cover;");
-		appendCssProperty(css, "background-color", template.getBackgroundColor());
+		appendCssProperty(css, "background-color",
+				template.getBackgroundColor());
 		css.append("}\n");
 
+		// 行ごとの列幅
+		Map<Integer, List<TemplateColumnEntity>> columnsByRow = columns.stream().collect(
+				java.util.stream.Collectors.groupingBy(
+						TemplateColumnEntity::getRowNumber,
+						java.util.TreeMap::new,
+						java.util.stream.Collectors.toList()));
+
+		for (TemplateRowEntity row : rows) {
+			Integer rowNumber = row.getRowNumber();
+
+			List<TemplateColumnEntity> rowColumns = new ArrayList<>(
+					columnsByRow.getOrDefault(rowNumber, List.of()));
+
+			rowColumns.sort(
+					java.util.Comparator.comparing(
+							TemplateColumnEntity::getColumnNumber));
+
+			css.append(".").append(cssClass)
+					.append(" .mbp-row-").append(rowNumber).append(" {");
+
+			css.append("display: grid;");
+			css.append("grid-template-columns: ");
+
+			if (rowColumns.isEmpty()) {
+				css.append("1fr");
+			} else {
+				for (int i = 0; i < rowColumns.size(); i++) {
+					if (i > 0) {
+						css.append(" ");
+					}
+
+					TemplateColumnEntity column = rowColumns.get(i);
+
+					css.append(toGridSize(
+							column.getWidth(),
+							column.getWidthUnit()));
+				}
+			}
+
+			css.append(";");
+			css.append("grid-column: 1;");
+			css.append("grid-row: ")
+					.append(rows.indexOf(row) + 1)
+					.append(";");
+			css.append("min-width: 0;");
+			css.append("min-height: 0;");
+			css.append("box-sizing: border-box;");
+			css.append("}\n");
+		}
+
+		// セル共通スタイル
 		css.append(".").append(cssClass)
 				.append(" .mbp-template-cell {");
 		css.append("box-sizing: border-box;");
 		css.append("min-width: 0;");
 		css.append("min-height: 0;");
 		css.append("overflow-wrap: anywhere;");
-		css.append("border: 1px solid #777;");
+		css.append("white-space: pre-wrap;");
+		css.append("border: none;");
+		css.append("outline: none;");
 		css.append("background-color: transparent;");
 		css.append("font-size: 10px;");
 		css.append("font-weight: normal;");
+		css.append("}\n");
+
+		// 行またぎ結合セルの基本スタイル
+		css.append(".").append(cssClass)
+				.append(" .mbp-template-merged-cell {");
+		css.append("position: absolute;");
+		css.append("box-sizing: border-box;");
+		css.append("min-width: 0;");
+		css.append("min-height: 0;");
 		css.append("}\n");
 
 		// IMAGEセルの画像配置枠
@@ -208,7 +407,7 @@ public class TemplateRenderService {
 		css.append("display: flex;");
 		css.append("align-items: center;");
 		css.append("justify-content: center;");
-		css.append("border: 1px dashed #999;");
+		css.append("border: none;");
 		css.append("}\n");
 
 		// 記事に割り当てられた画像
@@ -219,28 +418,39 @@ public class TemplateRenderService {
 		css.append("object-fit: contain;");
 		css.append("}\n");
 
+		// セルごとのスタイル
 		for (TemplateCellEntity cell : cells) {
+
 			css.append(".").append(cssClass)
 					.append(" .mbp-cell-")
 					.append(cell.getCellId())
 					.append(" {");
 
-			css.append("grid-column: ")
-					.append(cell.getColumnNumber())
-					.append(" / span ")
-					.append(cell.getColumnSpan())
-					.append(";");
+			boolean merged = cell.getRowSpan() != null
+					&& cell.getRowSpan() > 1;
 
-			css.append("grid-row: ")
-					.append(cell.getRowNumber())
-					.append(" / span ")
-					.append(cell.getRowSpan())
-					.append(";");
+			if (merged) {
+				// 行またぎセルは親グリッド上に配置する
+				css.append("grid-row: auto;");
+				css.append("grid-column: auto;");
+			} else {
+				// 通常セルは行グリッドの1行目に配置する
+				css.append("grid-row: 1;");
+				css.append("grid-column: ")
+						.append(cell.getColumnNumber())
+						.append(" / span ")
+						.append(cell.getColumnSpan())
+						.append(";");
+			}
 
-			appendCssProperty(css, "background-color", cell.getBackgroundColor());
-			appendCssProperty(css, "color", cell.getTextColor());
-			appendCssProperty(css, "font-weight", cell.getFontWeight());
-			appendCssProperty(css, "text-align", cell.getTextAlign());
+			appendCssProperty(css, "background-color",
+					cell.getBackgroundColor());
+			appendCssProperty(css, "color",
+					cell.getTextColor());
+			appendCssProperty(css, "font-weight",
+					cell.getFontWeight());
+			appendCssProperty(css, "text-align",
+					cell.getTextAlign());
 
 			// 文字の縁取り
 			appendTextStrokeShadow(css, cell);
@@ -269,7 +479,10 @@ public class TemplateRenderService {
 
 			css.append("}\n");
 
-			if (cell.getImageWidth() != null || cell.getImageHeight() != null) {
+			// セル内画像のサイズ
+			if (cell.getImageWidth() != null
+					|| cell.getImageHeight() != null) {
+
 				css.append(".").append(cssClass)
 						.append(" .mbp-cell-")
 						.append(cell.getCellId())
@@ -285,28 +498,6 @@ public class TemplateRenderService {
 		}
 
 		return css.toString();
-	}
-
-	/**
-	 * 列幅をCSS Grid用の値に変換する。
-	 */
-	private String generateColumnSizes(List<TemplateColumnEntity> columns) {
-
-		if (columns.isEmpty()) {
-			return "1fr";
-		}
-
-		StringBuilder sizes = new StringBuilder();
-
-		for (TemplateColumnEntity column : columns) {
-			if (sizes.length() > 0) {
-				sizes.append(" ");
-			}
-
-			sizes.append(toGridSize(column.getWidth(), column.getWidthUnit()));
-		}
-
-		return sizes.toString();
 	}
 
 	/**

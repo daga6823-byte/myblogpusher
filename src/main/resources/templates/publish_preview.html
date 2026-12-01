@@ -9,6 +9,9 @@
 	<link rel="stylesheet" th:href="@{/css/template_edit.css}">
 
 	<link rel="stylesheet" th:href="@{/css/publish_preview.css}">
+
+	<style th:if="${form.previewCss != null}" th:utext="${form.previewCss}">
+	</style>
 </head>
 
 <body>
