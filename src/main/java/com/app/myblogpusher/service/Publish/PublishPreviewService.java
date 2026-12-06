@@ -104,7 +104,50 @@ public class PublishPreviewService {
 		if (articleTemplate == null
 				|| articleTemplate.getTemplateId() == null) {
 
-			form.setPreviewHtml(convertToPreviewHtml(content));
+			// テンプレートが選択されている場合は、テンプレートHTML・CSSを生成する。
+			if (articleTemplate != null) {
+
+				Long userId = work.getUserId();
+				Long templateId = articleTemplate.getTemplateId();
+
+				// 記事ごとの背景画像URLを取得する。
+				String backgroundImageUrl = null;
+
+				Long backgroundImageAssetId = articleTemplate.getBackgroundImageAssetId();
+
+				if (backgroundImageAssetId != null) {
+					backgroundImageUrl = imageAssetQueryService.getImageUrl(
+							userId,
+							backgroundImageAssetId);
+				}
+
+				// 記事固有のセル設定を反映してテンプレートを生成する。
+				Map<String, String> templateData = templateRenderService.generate(
+						userId,
+						templateId,
+						backgroundImageUrl,
+						articleTemplateCells);
+
+				String previewHtml = templateData.get("html");
+				String previewCss = templateData.get("css");
+
+				// 記事側で背景色が指定されている場合は上書きする。
+				String backgroundColor = articleTemplate.getBackgroundColor();
+
+				if (backgroundColor != null && !backgroundColor.isBlank()) {
+					previewCss += "\n.mbp-template-" + templateId
+							+ " { background-color: " + backgroundColor + "; }\n";
+				}
+
+				form.setPreviewHtml(previewHtml);
+				form.setPreviewCss(previewCss);
+
+			} else {
+
+				// テンプレート未選択時は従来のMarkdown表示を維持する。
+				form.setPreviewHtml(convertToPreviewHtml(content));
+				form.setPreviewCss(null);
+			}
 			form.setPreviewCss(null);
 
 		} else {

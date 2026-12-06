@@ -376,43 +376,40 @@ function restorePublishMergedCells() {
  * zoomで縮小する。
  */
 function fitPublishTemplate() {
-
 	const preview = document.getElementById("articleContentPreview");
 	const template = preview?.querySelector(".mbp-template");
 
-	if (!preview || !template) {
-		return;
-	}
+	if (!preview || !template) return;
 
-	// 前回の縮小率を解除して、本来の幅を取得する。
 	template.style.zoom = "1";
 
 	const availableWidth = preview.clientWidth;
-	const templateWidth = template.offsetWidth;
+	const templateWidth = template.getBoundingClientRect().width;
 
-	if (availableWidth <= 0 || templateWidth <= 0) {
-		return;
-	}
+	if (availableWidth <= 0 || templateWidth <= 0) return;
 
 	const scale = Math.min(1, availableWidth / templateWidth);
-
 	template.style.zoom = String(scale);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-
 	const preview = document.getElementById("articleContentPreview");
+	if (!preview) return;
 
-	if (!preview) {
-		return;
-	}
-
-	fitPublishTemplate();
-
-	// プレビュー領域の幅が変わった場合も縮小率を再計算する。
-	const resizeObserver = new ResizeObserver(() => {
+	const adjustTemplate = () => {
+		restorePublishMergedCells();
 		fitPublishTemplate();
+	};
+
+	adjustTemplate();
+
+	preview.querySelectorAll("img").forEach(image => {
+		if (!image.complete) {
+			image.addEventListener("load", adjustTemplate, { once: true });
+			image.addEventListener("error", adjustTemplate, { once: true });
+		}
 	});
 
+	const resizeObserver = new ResizeObserver(adjustTemplate);
 	resizeObserver.observe(preview);
 });
