@@ -119,3 +119,18 @@
 	max-height: 100%;
 	object-fit: contain;
 }
+
+/* 投稿前確認画面のテンプレート表示領域 */
+#articleContentPreview {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+/* テンプレート本来の列幅は維持し、JS側のzoomで全体を縮小する */
+#articleContentPreview .mbp-template {
+    width: fit-content;
+    max-width: none;
+    transform: none;
+    transform-origin: top left;
+}

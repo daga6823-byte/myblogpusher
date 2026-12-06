@@ -368,3 +368,51 @@ function restorePublishMergedCells() {
 	});
 
 }
+
+/**
+ * 投稿前確認画面のテンプレートを表示領域に合わせて縮小する。
+ *
+ * 元の列幅・行高・セル配置は変更せず、テンプレート全体を
+ * zoomで縮小する。
+ */
+function fitPublishTemplate() {
+
+	const preview = document.getElementById("articleContentPreview");
+	const template = preview?.querySelector(".mbp-template");
+
+	if (!preview || !template) {
+		return;
+	}
+
+	// 前回の縮小率を解除して、本来の幅を取得する。
+	template.style.zoom = "1";
+
+	const availableWidth = preview.clientWidth;
+	const templateWidth = template.offsetWidth;
+
+	if (availableWidth <= 0 || templateWidth <= 0) {
+		return;
+	}
+
+	const scale = Math.min(1, availableWidth / templateWidth);
+
+	template.style.zoom = String(scale);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+
+	const preview = document.getElementById("articleContentPreview");
+
+	if (!preview) {
+		return;
+	}
+
+	fitPublishTemplate();
+
+	// プレビュー領域の幅が変わった場合も縮小率を再計算する。
+	const resizeObserver = new ResizeObserver(() => {
+		fitPublishTemplate();
+	});
+
+	resizeObserver.observe(preview);
+});
