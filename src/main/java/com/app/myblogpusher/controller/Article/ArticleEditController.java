@@ -128,6 +128,12 @@ public class ArticleEditController {
 
 			work = articleWorkService.findById(workId, userId);
 
+			// エラー記事を修正画面で開いたら下書き状態に戻す。
+			if (work.getStatus() == 2) {
+			    articleWorkService.updateStatus(workId, 0, userId);
+			    work.setStatus(0);
+			}
+
 			model.addAttribute("work", work);
 
 			// 旧categoryGroupIdではなく、ArticleWorkに保存されたhugoPathを使用する。

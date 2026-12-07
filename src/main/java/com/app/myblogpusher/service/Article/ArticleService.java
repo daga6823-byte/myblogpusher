@@ -199,7 +199,9 @@ public class ArticleService {
 		Optional<ArticleEntity> existing = Optional.empty();
 
 		if (articleId != null) {
-			existing = articleRepository.findById(articleId);
+		    existing = articleRepository.findByUserIdAndArticleId(
+		            userId,
+		            articleId);
 		}
 
 		ArticleEntity article = existing.orElseGet(ArticleEntity::new);

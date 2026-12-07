@@ -152,7 +152,11 @@ public class ArticleTemplateService {
 	            .findByUserIdAndWorkId(userId, workId);
 
 	    if (optional.isEmpty()) {
-	        return;
+	        throw new IllegalStateException(
+	                "公開時のテンプレート設定が見つかりません。"
+	                + " userId=" + userId
+	                + ", workId=" + workId
+	                + ", articleId=" + articleId);
 	    }
 
 	    ArticleTemplateEntity entity = optional.get();
