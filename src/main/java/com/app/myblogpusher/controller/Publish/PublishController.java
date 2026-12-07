@@ -67,10 +67,6 @@ public class PublishController {
 
 		Long userId = loginUser.getUserId();
 
-		// 保存前のワークと投稿済み記事を取得する。
-		PublishPreviewPreparationService.ExistingArticleData existingData = publishPreviewPreparationService
-				.findExistingArticleData(workId, userId);
-
 		// 記事とカテゴリー情報をワークテーブルへ保存する。
 		Long savedWorkId = publishPreviewDraftService.saveDraft(
 				workId,
@@ -91,15 +87,7 @@ public class PublishController {
 		session.setAttribute("previewContent", content);
 		session.setAttribute("previewWorkId", savedWorkId);
 
-		// 保存後のデータから投稿確認画面の表示情報を準備する。
-		PublishPreviewPreparationService.PreparationResult result = publishPreviewPreparationService.preparePreview(
-				savedWorkId,
-				title,
-				content,
-				userId,
-				existingData);
-
-		return renderPreview(result, model);
+		return "redirect:/publish/preview/back";
 	}
 
 	/**
