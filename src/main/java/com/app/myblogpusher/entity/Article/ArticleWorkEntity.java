@@ -62,6 +62,12 @@ public class ArticleWorkEntity {
     @Column(name = "error_code")
     private String errorCode;
     
+    @Column(name = "error_message", columnDefinition = "text")
+    private String errorMessage;
+
+    @Column(name = "error_detail", columnDefinition = "text")
+    private String errorDetail;
+    
     @Column(name = "create_date")
     private LocalDateTime createDate;
 

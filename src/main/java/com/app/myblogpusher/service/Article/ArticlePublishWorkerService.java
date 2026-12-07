@@ -59,12 +59,13 @@ public class ArticlePublishWorkerService {
 
 			// GitHub APIで投稿可能か確認する。
 			if (!gitHubFacadeService.canPublish(repo, cipherKey)) {
-				articleWorkService.updateStatus(
-						work.getWorkId(),
-						2,
-						"GitHub APIで投稿権限を確認できませんでした。",
-						work.getUserId());
-				return;
+			    articleWorkService.updatePublishError(
+			            work.getWorkId(),
+			            "GITHUB_PERMISSION_CHECK_FAILED",
+			            "GitHub APIで投稿権限を確認できませんでした。",
+			            "GitHub APIへの投稿権限確認に失敗しました。",
+			            work.getUserId());
+			    return;
 			}
 
 			// ArticleWorkのカテゴリー経路を取得する。
@@ -123,11 +124,16 @@ public class ArticlePublishWorkerService {
 			String errorMessage = e.getClass().getSimpleName()
 			        + ": " + e.getMessage();
 
-			articleWorkService.updateStatus(
-					work.getWorkId(),
-					2,
-					errorMessage,
-					work.getUserId());
+			java.io.StringWriter stringWriter = new java.io.StringWriter();
+
+			e.printStackTrace(new java.io.PrintWriter(stringWriter));
+
+			articleWorkService.updatePublishError(
+			        work.getWorkId(),
+			        e.getClass().getSimpleName(),
+			        errorMessage,
+			        stringWriter.toString(),
+			        work.getUserId());
 		}
 	}
 

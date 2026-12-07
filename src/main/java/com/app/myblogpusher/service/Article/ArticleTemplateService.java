@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.app.myblogpusher.entity.Article.ArticleEntity;
 import com.app.myblogpusher.entity.Article.ArticleTemplateEntity;
 import com.app.myblogpusher.repository.Article.ArticleRepository;
 import com.app.myblogpusher.repository.Article.ArticleTemplateRepository;
@@ -138,29 +139,41 @@ public class ArticleTemplateService {
 	 */
 	@Transactional
 	public void transferWorkTemplateToArticle(
-			Long userId,
-			Long workId,
-			Long articleId) {
+	        Long userId,
+	        Long workId,
+	        Long articleId) {
 
-		if (userId == null || workId == null || articleId == null) {
-			throw new IllegalArgumentException("ユーザーID・下書きID・記事IDは必須です。");
-		}
+	    if (userId == null || workId == null || articleId == null) {
+	        throw new IllegalArgumentException(
+	                "ユーザーID・下書きID・記事IDは必須です。");
+	    }
 
-		Optional<ArticleTemplateEntity> optional = articleTemplateRepository
-				.findByUserIdAndWorkId(userId, workId);
+	    Optional<ArticleTemplateEntity> optional = articleTemplateRepository
+	            .findByUserIdAndWorkId(userId, workId);
 
-		if (optional.isEmpty()) {
-			return;
-		}
+	    if (optional.isEmpty()) {
+	        return;
+	    }
 
-		ArticleTemplateEntity entity = optional.get();
+	    ArticleTemplateEntity entity = optional.get();
 
-		// 引き継ぎ先の記事に既存設定があれば置き換える
-		articleTemplateRepository.deleteByUserIdAndArticleId(userId, articleId);
+	    ArticleEntity article = articleRepository
+	            .findByUserIdAndArticleId(userId, articleId)
+	            .orElseThrow(() -> new IllegalArgumentException(
+	                    "引き継ぎ先の記事が存在しません。"));
 
-		entity.setWorkId(null);
-		entity.setArticleId(articleId);
+	    article.setTemplateId(entity.getTemplateId());
+	    article.setTemplateBackgroundImageAssetId(
+	            entity.getBackgroundImageAssetId());
 
-		articleTemplateRepository.save(entity);
+	    articleRepository.save(article);
+
+	    articleTemplateRepository.deleteByUserIdAndArticleId(
+	            userId, articleId);
+
+	    entity.setWorkId(null);
+	    entity.setArticleId(articleId);
+
+	    articleTemplateRepository.save(entity);
 	}
 }

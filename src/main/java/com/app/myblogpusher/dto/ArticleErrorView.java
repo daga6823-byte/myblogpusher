@@ -20,13 +20,17 @@ public class ArticleErrorView {
 
 	private String errorMessage;
 
-	public ArticleErrorView(
-			Long workId,
-			String title,
-			String errorMessage) {
+	private String errorDetail;
 
-		this.workId = workId;
-		this.title = title;
-		this.errorMessage = errorMessage;
+	public ArticleErrorView(
+	        Long workId,
+	        String title,
+	        String errorMessage,
+	        String errorDetail) {
+
+	    this.workId = workId;
+	    this.title = title;
+	    this.errorMessage = errorMessage;
+	    this.errorDetail = errorDetail;
 	}
 }

@@ -163,6 +163,31 @@ public class ArticleWorkService {
 
 		articleWorkRepository.save(work);
 	}
+	
+	/**
+	 * 投稿失敗時のエラー情報を保存する。
+	 */
+	@Transactional
+	public void updatePublishError(
+	        Long workId,
+	        String errorCode,
+	        String errorMessage,
+	        String errorDetail,
+	        Long userId) {
+
+	    ArticleWorkEntity work = articleWorkRepository
+	            .findByWorkIdAndUserId(workId, userId)
+	            .orElseThrow();
+
+	    work.setStatus(2);
+	    work.setErrorCode(errorCode);
+	    work.setErrorMessage(errorMessage);
+	    work.setErrorDetail(errorDetail);
+	    work.setUpdateUser(userId);
+	    work.setUpdateDate(LocalDateTime.now());
+
+	    articleWorkRepository.save(work);
+	}
 
 	/**
 	 * 同一内容の下書きが存在するか確認する

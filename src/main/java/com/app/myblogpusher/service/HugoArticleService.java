@@ -12,9 +12,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -24,8 +23,10 @@ import org.springframework.stereotype.Service;
 
 import com.app.myblogpusher.entity.Article.ArticleCategory;
 import com.app.myblogpusher.entity.Article.ArticleEntity;
+import com.app.myblogpusher.entity.Article.ArticleTemplateCellEntity;
 import com.app.myblogpusher.repository.CategoryRelationRepository;
 import com.app.myblogpusher.repository.Article.ArticleCategoryRepository;
+import com.app.myblogpusher.service.Article.ArticleTemplateCellService;
 import com.app.myblogpusher.service.Image.ImageAssetQueryService;
 import com.app.myblogpusher.service.Template.TemplateRenderService;
 
@@ -43,6 +44,8 @@ public class HugoArticleService {
 
 	private final ImageAssetQueryService imageAssetQueryService;
 
+	private final ArticleTemplateCellService articleTemplateCellService;
+
 	public void createArticle(
 			Git git,
 			String repoPath,
@@ -58,7 +61,6 @@ public class HugoArticleService {
 				categoryPath,
 				article.getUserId());
 
-		// カテゴリー経路とslugを結合して記事ファイルのパスを生成する。
 		String hugoPath = article.getHugoPath() + "/" + slug;
 
 		Path contentPath = Paths.get(
@@ -69,17 +71,38 @@ public class HugoArticleService {
 		contentPath.getParent().toFile().mkdirs();
 
 		String content = article.getContent();
+		Map<String, String> rendered = null;
 
-		// 記事に設定された背景画像をテンプレートHTMLへ反映する。
-		if (article.getTemplateBackgroundImageAssetId() != null) {
+		Long templateId = article.getTemplateId();
 
-			String backgroundImageUrl = imageAssetQueryService.getImageUrl(
+		if (templateId != null) {
+
+			String backgroundImageUrl = null;
+
+			if (article.getTemplateBackgroundImageAssetId() != null) {
+				backgroundImageUrl = imageAssetQueryService.getImageUrl(
+						article.getUserId(),
+						article.getTemplateBackgroundImageAssetId());
+			}
+
+			List<ArticleTemplateCellEntity> cells = articleTemplateCellService.findByArticleId(
 					article.getUserId(),
-					article.getTemplateBackgroundImageAssetId());
+					article.getArticleId());
 
-			content = applyTemplateBackgroundImage(
-					content,
-					backgroundImageUrl);
+			rendered = templateRenderService.generate(
+					article.getUserId(),
+					templateId,
+					backgroundImageUrl,
+					cells);
+
+			String templateHtml = rendered.get("html");
+
+			if (templateHtml == null || templateHtml.isBlank()) {
+				throw new IllegalStateException(
+						"テンプレートHTMLを生成できませんでした。templateId=" + templateId);
+			}
+
+			content = replaceTemplateHtml(content, templateHtml);
 		}
 
 		Files.write(
@@ -88,86 +111,9 @@ public class HugoArticleService {
 
 		git.add().addFilepattern("content").call();
 
-		saveTemplateCss(git, repoPath, article);
-	}
-
-	/**
-	 * 記事本文内のテンプレートに記事固有の背景画像を設定する。
-	 *
-	 * 既存のstyle属性にある背景画像を置き換え、
-	 * その他のインラインスタイルは維持する。
-	 */
-	private String applyTemplateBackgroundImage(
-			String content,
-			String backgroundImageUrl) {
-
-		if (content == null || content.isBlank()
-				|| backgroundImageUrl == null || backgroundImageUrl.isBlank()) {
-			return content;
+		if (rendered != null) {
+			saveTemplateCss(git, repoPath, rendered);
 		}
-
-		String escapedUrl = backgroundImageUrl
-				.replace("&", "&amp;")
-				.replace("\"", "&quot;")
-				.replace("<", "&lt;")
-				.replace(">", "&gt;");
-
-		Pattern templatePattern = Pattern.compile(
-				"<div\\b(?=[^>]*\\bclass\\s*=\\s*\"[^\"]*\\bmbp-template\\b[^\"]*\")[^>]*>",
-				Pattern.CASE_INSENSITIVE);
-
-		Matcher templateMatcher = templatePattern.matcher(content);
-		StringBuffer result = new StringBuffer();
-
-		while (templateMatcher.find()) {
-
-			String tag = templateMatcher.group();
-
-			Pattern stylePattern = Pattern.compile(
-					"\\sstyle\\s*=\\s*\"([^\"]*)\"",
-					Pattern.CASE_INSENSITIVE);
-
-			Matcher styleMatcher = stylePattern.matcher(tag);
-
-			String backgroundStyle = "background-image: url(&quot;" + escapedUrl + "&quot;);";
-
-			String updatedTag;
-
-			if (styleMatcher.find()) {
-
-				String existingStyle = styleMatcher.group(1);
-
-				existingStyle = existingStyle.replaceAll(
-						"(?i)background-image\\s*:[^;]*(;|$)",
-						"");
-
-				String updatedStyle = existingStyle;
-
-				if (!updatedStyle.isBlank()
-						&& !updatedStyle.trim().endsWith(";")) {
-					updatedStyle += ";";
-				}
-
-				updatedStyle += backgroundStyle;
-
-				updatedTag = styleMatcher.replaceFirst(
-						Matcher.quoteReplacement(
-								" style=\"" + updatedStyle + "\""));
-
-			} else {
-
-				updatedTag = tag.substring(0, tag.length() - 1)
-						+ " style=\"" + backgroundStyle + "\">";
-			}
-
-			templateMatcher.appendReplacement(
-					result,
-					Matcher.quoteReplacement(updatedTag));
-		}
-
-		templateMatcher.appendTail(result);
-
-		return result.toString();
 	}
 
 	private void createCategoryIndexesRecursively(
@@ -290,57 +236,127 @@ public class HugoArticleService {
 	}
 
 	/**
-	 * 記事で使用するテンプレートのCSSをHugoリポジトリへ保存する。
-	 *
-	 * 記事本文からテンプレートIDを抽出し、最新のテンプレート定義からCSSを生成する。
-	 * Gitへの追加のみ行い、コミットとPushは記事投稿処理に委譲する。
+	 * 生成済みテンプレートCSSをHugoリポジトリへ保存する。
 	 */
-	private void saveTemplateCss(Git git, String repoPath, ArticleEntity article)
-			throws IOException, GitAPIException {
+	private void saveTemplateCss(
+	        Git git,
+	        String repoPath,
+	        Map<String, String> rendered)
+	        throws IOException, GitAPIException {
 
-		Pattern pattern = Pattern.compile("mbp-template-(\\d+)");
-		Matcher matcher = pattern.matcher(article.getContent());
+	    String css = rendered.get("css");
 
-		Set<Long> templateIds = new LinkedHashSet<>();
+	    if (css == null || css.isBlank()) {
+	        throw new IllegalStateException(
+	                "テンプレートCSSを生成できませんでした。");
+	    }
 
-		while (matcher.find()) {
-			templateIds.add(Long.valueOf(matcher.group(1)));
+	    String cssFileName = rendered.get("cssFileName");
+
+	    if (cssFileName == null || cssFileName.isBlank()) {
+	        throw new IllegalStateException(
+	                "テンプレートCSSのファイル名を取得できませんでした。");
+	    }
+
+	    Path cssDirectory = Paths.get(
+	            repoPath,
+	            "static",
+	            "css",
+	            "templates");
+
+	    Files.createDirectories(cssDirectory);
+
+	    Path cssPath = cssDirectory.resolve(cssFileName);
+
+	    Files.writeString(
+	            cssPath,
+	            css,
+	            StandardCharsets.UTF_8);
+
+	    git.add()
+	            .addFilepattern("static/css/templates")
+	            .call();
+	}
+
+	/**
+	 * 記事本文内の旧編集用テンプレートHTMLを投稿用HTMLに置き換える。
+	 */
+	private String replaceTemplateHtml(
+			String content,
+			String templateHtml) {
+
+		if (content == null || content.isBlank()) {
+			throw new IllegalStateException("記事本文が空です。");
 		}
 
-		if (templateIds.isEmpty()) {
-			return;
-		}
+		Pattern openingPattern = Pattern.compile(
+				"<div\\b[^>]*>",
+				Pattern.CASE_INSENSITIVE);
 
-		Path cssDirectory = Paths.get(repoPath, "static", "css", "templates");
-		Files.createDirectories(cssDirectory);
+		Matcher openingMatcher = openingPattern.matcher(content);
 
-		for (Long templateId : templateIds) {
+		int templateStart = -1;
 
-			Map<String, String> rendered = templateRenderService.generate(
-			        article.getUserId(),
-			        templateId);
+		while (openingMatcher.find()) {
 
-			String css = rendered.get("css");
+			String tag = openingMatcher.group();
 
-			if (css == null || css.isBlank()) {
-				throw new IllegalStateException(
-						"テンプレートCSSを生成できませんでした。templateId=" + templateId);
+			Matcher classMatcher = Pattern.compile(
+					"\\bclass\\s*=\\s*(['\"])(.*?)\\1",
+					Pattern.CASE_INSENSITIVE).matcher(tag);
+
+			if (!classMatcher.find()) {
+				continue;
 			}
 
-			String cssFileName = rendered.get("cssFileName");
+			String className = classMatcher.group(2);
 
-			if (cssFileName == null || cssFileName.isBlank()) {
-				throw new IllegalStateException(
-						"テンプレートCSSのファイル名を取得できませんでした。templateId=" + templateId);
+			if (className.contains("template-grid")
+					&& !className.contains("mbp-template")) {
+				templateStart = openingMatcher.start();
+				break;
 			}
-
-			Path cssPath = cssDirectory.resolve(cssFileName);
-
-			Files.writeString(cssPath, css, StandardCharsets.UTF_8);
 		}
 
-		git.add()
-				.addFilepattern("static/css/templates")
-				.call();
+		if (templateStart < 0) {
+			throw new IllegalStateException(
+					"記事本文に旧テンプレートHTMLが見つかりません。");
+		}
+
+		Pattern divPattern = Pattern.compile(
+				"<div\\b[^>]*>|</div\\s*>",
+				Pattern.CASE_INSENSITIVE);
+
+		Matcher divMatcher = divPattern.matcher(content);
+
+		divMatcher.region(templateStart, content.length());
+
+		int depth = 0;
+		int templateEnd = -1;
+
+		while (divMatcher.find()) {
+
+			String tag = divMatcher.group();
+
+			if (tag.matches("(?is)</div\\s*>")) {
+				depth--;
+
+				if (depth == 0) {
+					templateEnd = divMatcher.end();
+					break;
+				}
+			} else {
+				depth++;
+			}
+		}
+
+		if (templateEnd < 0) {
+			throw new IllegalStateException(
+					"旧テンプレートHTMLの終了位置を特定できません。");
+		}
+
+		return content.substring(0, templateStart)
+				+ templateHtml
+				+ content.substring(templateEnd);
 	}
 }
