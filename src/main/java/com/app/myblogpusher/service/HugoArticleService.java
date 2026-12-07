@@ -35,9 +35,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class HugoArticleService {
 
-	private ArticleCategoryRepository articleCategoryRepository;
+	private final ArticleCategoryRepository articleCategoryRepository;
 
-	private CategoryRelationRepository categoryRelationRepository;
+	private final CategoryRelationRepository categoryRelationRepository;
 
 	private final TemplateRenderService templateRenderService;
 
