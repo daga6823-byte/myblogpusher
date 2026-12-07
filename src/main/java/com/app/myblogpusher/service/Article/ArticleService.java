@@ -18,6 +18,7 @@ import com.app.myblogpusher.entity.Article.ArticleEntity;
 import com.app.myblogpusher.entity.Article.ArticleWorkEntity;
 import com.app.myblogpusher.enums.ArticleStatus;
 import com.app.myblogpusher.repository.Article.ArticleRepository;
+import com.app.myblogpusher.service.ApplicationErrorLogService;
 
 @Service
 public class ArticleService {
@@ -30,10 +31,13 @@ public class ArticleService {
 
 	@Autowired
 	private ArticleTemplateCellService articleTemplateCellService;
-	
+
 	@Autowired
 	private ArticleTemplateService articleTemplateService;
 	
+	@Autowired
+	private ApplicationErrorLogService applicationErrorLogService;
+
 	/**
 	 * GitHub投稿成功後のArticle更新とArticleWork削除を
 	 * 1つのDBトランザクションで完了させる。
@@ -103,21 +107,46 @@ public class ArticleService {
 		targetArticle = articleRepository.save(targetArticle);
 
 		// 記事用テンプレート全体設定を公開済みArticleへ引き継ぐ。
-		articleTemplateService.transferWorkTemplateToArticle(
-		        currentWork.getUserId(),
-		        currentWork.getWorkId(),
-		        targetArticle.getArticleId());
+		try {
+			articleTemplateService.transferWorkTemplateToArticle(
+					currentWork.getUserId(),
+					currentWork.getWorkId(),
+					targetArticle.getArticleId());
+		} catch (Exception e) {
+			applicationErrorLogService.recordAsync(
+					new IllegalStateException(
+							"記事テンプレート全体設定の移行失敗"
+									+ " userId=" + currentWork.getUserId()
+									+ ", workId=" + currentWork.getWorkId()
+									+ ", articleId=" + targetArticle.getArticleId(),
+							e),
+					currentWork.getUserId(),
+					"ArticleService.completePublish.transferWorkTemplateToArticle");
+			throw e;
+		}
 
-		// 記事用テンプレートセル情報を公開済みArticleへ引き継ぐ。
-		articleTemplateCellService.transferWorkCellsToArticle(
-		        currentWork.getUserId(),
-		        currentWork.getWorkId(),
-		        targetArticle.getArticleId());
+		try {
+			articleTemplateCellService.transferWorkCellsToArticle(
+					currentWork.getUserId(),
+					currentWork.getWorkId(),
+					targetArticle.getArticleId());
+		} catch (Exception e) {
+			applicationErrorLogService.recordAsync(
+					new IllegalStateException(
+							"記事テンプレートセル情報の移行失敗"
+									+ " userId=" + currentWork.getUserId()
+									+ ", workId=" + currentWork.getWorkId()
+									+ ", articleId=" + targetArticle.getArticleId(),
+							e),
+					currentWork.getUserId(),
+					"ArticleService.completePublish.transferWorkCellsToArticle");
+			throw e;
+		}
 
 		// テンプレート情報の引き継ぎが成功した場合のみWorkを削除する。
 		articleWorkService.delete(
-		        currentWork.getWorkId(),
-		        currentWork.getUserId());
+				currentWork.getWorkId(),
+				currentWork.getUserId());
 
 		return targetArticle;
 	}
@@ -199,9 +228,9 @@ public class ArticleService {
 		Optional<ArticleEntity> existing = Optional.empty();
 
 		if (articleId != null) {
-		    existing = articleRepository.findByUserIdAndArticleId(
-		            userId,
-		            articleId);
+			existing = articleRepository.findByUserIdAndArticleId(
+					userId,
+					articleId);
 		}
 
 		ArticleEntity article = existing.orElseGet(ArticleEntity::new);
@@ -227,11 +256,11 @@ public class ArticleService {
 		article.setHugoPath(hugoPath);
 
 		article.setContent(content);
-		
+
 		// GitHubのFront Matterから取得したサムネイルURLを保存する。
 		// GitHub側に画像指定がない場合は、既存の画像URLを維持する。
 		if (thumbnailUrl != null && !thumbnailUrl.isBlank()) {
-		    article.setThumbnailUrl(thumbnailUrl);
+			article.setThumbnailUrl(thumbnailUrl);
 		}
 
 		article.setStatus(ArticleStatus.PUBLISHED);
