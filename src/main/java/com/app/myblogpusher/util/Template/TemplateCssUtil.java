@@ -108,4 +108,20 @@ public final class TemplateCssUtil {
 
 		return safeKey + "-" + template.getTemplateId() + ".css";
 	}
+	
+	/**
+	 * 記事専用のCSSファイル名を生成する。
+	 */
+	public static String generateArticleCssFileName(
+	        TemplateEntity template,
+	        Long articleId) {
+
+	    if (articleId == null) {
+	        throw new IllegalArgumentException(
+	                "記事専用CSSの生成にはarticleIdが必要です。");
+	    }
+
+	    return generateCssFileName(template)
+	            .replace(".css", "-article-" + articleId + ".css");
+	}
 }

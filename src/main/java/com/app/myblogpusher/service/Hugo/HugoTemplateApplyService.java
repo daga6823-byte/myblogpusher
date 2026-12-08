@@ -64,11 +64,13 @@ public class HugoTemplateApplyService {
 				article.getUserId(),
 				article.getArticleId());
 
-		Map<String, String> rendered = templateRenderService.generate(
-				article.getUserId(),
-				templateId,
-				backgroundImageUrl,
-				cells);
+		Map<String, String> rendered =
+		        templateRenderService.generate(
+		        		article.getUserId(),
+		                article.getTemplateId(),
+		                backgroundImageUrl,
+		                cells,
+		                article.getArticleId());
 
 		String templateHtml = rendered.get("html");
 

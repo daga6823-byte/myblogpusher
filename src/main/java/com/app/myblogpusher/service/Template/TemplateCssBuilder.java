@@ -14,13 +14,16 @@ package com.app.myblogpusher.service.Template;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
+import com.app.myblogpusher.entity.Article.ArticleTemplateCellEntity;
 import com.app.myblogpusher.entity.Template.TemplateCellEntity;
 import com.app.myblogpusher.entity.Template.TemplateColumnEntity;
 import com.app.myblogpusher.entity.Template.TemplateEntity;
@@ -40,11 +43,35 @@ public class TemplateCssBuilder {
 			List<TemplateColumnEntity> columns,
 			List<TemplateCellEntity> cells) {
 
+		return build(
+				template,
+				rows,
+				columns,
+				cells,
+				Map.of(),
+				false);
+	}
+
+	/**
+	 * 記事固有の変数値に合わせたCSSを生成する。
+	 */
+	public String build(
+			TemplateEntity template,
+			List<TemplateRowEntity> rows,
+			List<TemplateColumnEntity> columns,
+			List<TemplateCellEntity> cells,
+			Map<Long, ArticleTemplateCellEntity> articleCellMap,
+			boolean articleSpecific) {
+
 		StringBuilder css = new StringBuilder();
 
+		Set<String> expandableColumns = articleSpecific
+				? getExpandableColumns(cells, articleCellMap)
+				: Set.of();
+
 		appendTemplateCss(css, template, rows);
-		appendRowCss(css, rows, columns);
-		appendEachCellCss(css, cells);
+		appendRowCss(css, rows, columns, expandableColumns);
+		appendEachCellCss(css, cells, articleCellMap, articleSpecific);
 
 		return css.toString();
 	}
@@ -83,9 +110,10 @@ public class TemplateCssBuilder {
 	 * 行ごとの列幅のCSSを追加する。
 	 */
 	private void appendRowCss(
-			StringBuilder css,
-			List<TemplateRowEntity> rows,
-			List<TemplateColumnEntity> columns) {
+	        StringBuilder css,
+	        List<TemplateRowEntity> rows,
+	        List<TemplateColumnEntity> columns,
+	        Set<String> expandableColumns) {
 
 		Map<Integer, List<TemplateColumnEntity>> columnsByRow = columns.stream().collect(
 				Collectors.groupingBy(
@@ -120,9 +148,32 @@ public class TemplateCssBuilder {
 
 					TemplateColumnEntity column = rowColumns.get(i);
 
-					css.append(TemplateCssUtil.toGridSize(
-							column.getWidth(),
-							column.getWidthUnit()));
+					String columnKey =
+					        rowNumber + ":" + column.getColumnNumber();
+
+					String width = TemplateCssUtil.toGridSize(
+					        column.getWidth(),
+					        column.getWidthUnit());
+
+					if (expandableColumns.contains(columnKey)) {
+
+					    String unit = TemplateCssUtil.validUnit(
+					            column.getWidthUnit(),
+					            "px");
+
+					    if ("fr".equalsIgnoreCase(unit)) {
+					        css.append("minmax(max-content,")
+					                .append(width)
+					                .append(")");
+					    } else {
+					        css.append("minmax(")
+					                .append(width)
+					                .append(",max-content)");
+					    }
+
+					} else {
+					    css.append(width);
+					}
 				}
 			}
 
@@ -142,8 +193,10 @@ public class TemplateCssBuilder {
 	 * セルごとのスタイルを追加する。
 	 */
 	private void appendEachCellCss(
-			StringBuilder css,
-			List<TemplateCellEntity> cells) {
+	        StringBuilder css,
+	        List<TemplateCellEntity> cells,
+	        Map<Long, ArticleTemplateCellEntity> articleCellMap,
+	        boolean articleSpecific) {
 
 		for (TemplateCellEntity cell : cells) {
 
@@ -186,6 +239,22 @@ public class TemplateCssBuilder {
 						.append(";");
 			}
 
+			if (articleSpecific
+			        && "VARIABLE".equals(cell.getCellType())) {
+
+			    ArticleTemplateCellEntity articleCell =
+			            articleCellMap.get(cell.getCellId());
+
+			    if (articleCell != null
+			            && articleCell.getVariableValue() != null
+			            && !articleCell.getVariableValue().isBlank()) {
+
+			        css.append("min-width:max-content;");
+			        css.append("white-space:nowrap;");
+			        css.append("overflow:visible;");
+			        css.append("overflow-wrap:normal;");
+			    }
+			}
 			css.append("}\n");
 
 			appendCellImageCss(css, cell);
@@ -257,9 +326,9 @@ public class TemplateCssBuilder {
 			TemplateCellEntity cell) {
 
 		if (cell.getTextStrokeColor() == null
-		        || cell.getTextStrokeWidth() == null
-		        || cell.getTextStrokeWidth().compareTo(BigDecimal.ZERO) <= 0) {
-		    return;
+				|| cell.getTextStrokeWidth() == null
+				|| cell.getTextStrokeWidth().compareTo(BigDecimal.ZERO) <= 0) {
+			return;
 		}
 
 		double width = cell.getTextStrokeWidth().doubleValue();
@@ -334,5 +403,43 @@ public class TemplateCssBuilder {
 		}
 
 		return sizes.toString();
+	}
+	
+	/**
+	 * 記事固有の値によって拡張が必要な列を取得する。
+	 */
+	private Set<String> getExpandableColumns(
+	        List<TemplateCellEntity> cells,
+	        Map<Long, ArticleTemplateCellEntity> articleCellMap) {
+
+	    Set<String> result = new HashSet<>();
+
+	    for (TemplateCellEntity cell : cells) {
+
+	        if (!"VARIABLE".equals(cell.getCellType())) {
+	            continue;
+	        }
+
+	        ArticleTemplateCellEntity articleCell =
+	                articleCellMap.get(cell.getCellId());
+
+	        if (articleCell == null
+	                || articleCell.getVariableValue() == null
+	                || articleCell.getVariableValue().isBlank()) {
+	            continue;
+	        }
+
+	        int start = cell.getColumnNumber();
+	        int span = cell.getColumnSpan() != null
+	                ? cell.getColumnSpan()
+	                : 1;
+
+	        for (int i = 0; i < span; i++) {
+	            result.add(
+	                    cell.getRowNumber() + ":" + (start + i));
+	        }
+	    }
+
+	    return result;
 	}
 }

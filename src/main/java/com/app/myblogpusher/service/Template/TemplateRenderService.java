@@ -66,21 +66,49 @@ public class TemplateRenderService {
 			String backgroundImageUrl,
 			List<ArticleTemplateCellEntity> articleCells) {
 
+		return generate(
+				userId,
+				templateId,
+				backgroundImageUrl,
+				articleCells,
+				null);
+	}
+
+	/**
+	 * 記事IDを指定して記事専用HTML・CSSを生成する。
+	 */
+	public Map<String, String> generate(
+			Long userId,
+			Long templateId,
+			String backgroundImageUrl,
+			List<ArticleTemplateCellEntity> articleCells,
+			Long articleId) {
+
 		TemplateEntity template = templateService.getTemplate(userId, templateId);
 
 		List<TemplateRowEntity> rows = templateLayoutFacadeService.getRows(templateId);
+
 		List<TemplateColumnEntity> columns = templateLayoutFacadeService.getColumns(templateId);
+
 		List<TemplateCellEntity> cells = templateLayoutFacadeService.getCells(templateId);
 
 		Map<Long, ArticleTemplateCellEntity> articleCellMap = new HashMap<>();
 
 		if (articleCells != null) {
 			for (ArticleTemplateCellEntity articleCell : articleCells) {
-				articleCellMap.put(articleCell.getCellId(), articleCell);
+				articleCellMap.put(
+						articleCell.getCellId(),
+						articleCell);
 			}
 		}
 
-		String cssFileName = TemplateCssUtil.generateCssFileName(template);
+		boolean articleSpecific = articleId != null;
+
+		String cssFileName = articleSpecific
+				? TemplateCssUtil.generateArticleCssFileName(
+						template,
+						articleId)
+				: TemplateCssUtil.generateCssFileName(template);
 
 		String html = templateHtmlBuilder.build(
 				rows,
@@ -93,7 +121,9 @@ public class TemplateRenderService {
 				template,
 				rows,
 				columns,
-				cells);
+				cells,
+				articleCellMap,
+				articleSpecific);
 
 		Map<String, String> result = new HashMap<>();
 		result.put("html", html);
