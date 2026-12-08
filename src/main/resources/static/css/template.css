@@ -1,0 +1,111 @@
+
+/*
+ * template.css
+ * テンプレート共通のレイアウトと装飾
+ *
+ * テンプレート編集・選択・投稿前確認・公開記事で共通利用する。
+ */
+
+/* テンプレート全体 */
+.template-grid {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(var(--column-count, 1), minmax(0, 1fr));
+	gap: 0;
+	width: fit-content;
+	height: fit-content;
+	min-height: 0;
+	padding: 8px;
+	overflow: visible;
+	background-color: transparent;
+	background-repeat: no-repeat;
+	background-position: top center;
+	box-sizing: border-box;
+}
+
+/* 上辺・左辺の境界線 */
+.template-grid::before {
+	content: none;
+}
+
+/* セル */
+.template-cell {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	position: relative;
+	z-index: 1;
+	min-width: 0;
+	min-height: 0;
+	padding: 8px;
+	border: none;
+	background-color: transparent;
+	cursor: default;
+	overflow-wrap: anywhere;
+	text-align: center;
+	font-size: 50px;
+	font-weight: normal;
+	box-sizing: border-box;
+	overflow: hidden;
+}
+
+.template-cell.empty {
+	background-color: transparent;
+}
+
+.template-cell.variable {
+	color: #245a9b;
+}
+
+.template-cell.image {
+	color: #666;
+	background-color: transparent;
+}
+
+/* 行ごとの列構造を持つグリッド */
+.template-grid-row {
+	position: relative;
+	grid-column: 1;
+	min-width: 0;
+	min-height: 0;
+	height: 100%;
+	box-sizing: border-box;
+}
+
+/* 行グリッド内のセル */
+.template-grid-row>.template-cell {
+	min-width: 0;
+	min-height: 0;
+	box-sizing: border-box;
+}
+
+/* 行をまたぐ結合セル */
+.template-grid>.template-cell {
+	position: absolute;
+	box-sizing: border-box;
+	z-index: 2;
+}
+
+/*
+ * 画像セル共通表示
+ */
+.template-image-placeholder {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+	box-sizing: border-box;
+}
+
+.template-image-placeholder img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	max-width: 100%;
+	max-height: 100%;
+	object-fit: contain;
+}

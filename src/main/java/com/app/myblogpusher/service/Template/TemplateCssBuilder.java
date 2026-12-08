@@ -1,11 +1,17 @@
+
 /**
  * テンプレート専用CSSの生成を担当するビルダー
  *
- * テンプレート全体、行ごとの列幅、セル共通スタイル、セルごとのスタイルを生成する。
- * 値の検証・サイズ変換はTemplateCssUtil、文字の縁取りはTemplateTextStrokeUtilへ委譲する。
+ * テンプレート全体、行ごとの列幅、セルごとのスタイルを生成する。
+ * 共通のレイアウト・装飾はtemplate.cssで管理し、
+ * DBに保存された可変値のみをここで生成する。
+ *
+ * 値の検証・サイズ変換はTemplateCssUtil、
+ * 文字の縁取りはTemplateTextStrokeUtilへ委譲する。
  */
 package com.app.myblogpusher.service.Template;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -26,21 +32,19 @@ import com.app.myblogpusher.util.Template.TemplateTextStrokeUtil;
 public class TemplateCssBuilder {
 
 	/**
-	 * テンプレート専用CSSを生成する。
+	 * テンプレート固有のCSSを生成する。
 	 */
 	public String build(
 			TemplateEntity template,
 			List<TemplateRowEntity> rows,
 			List<TemplateColumnEntity> columns,
-			List<TemplateCellEntity> cells,
-			String cssClass) {
+			List<TemplateCellEntity> cells) {
 
 		StringBuilder css = new StringBuilder();
 
-		appendTemplateCss(css, template, rows, cssClass);
-		appendRowCss(css, rows, columns, cssClass);
-		appendCommonCellCss(css, cssClass);
-		appendEachCellCss(css, cells, cssClass);
+		appendTemplateCss(css, template, rows);
+		appendRowCss(css, rows, columns);
+		appendEachCellCss(css, cells);
 
 		return css.toString();
 	}
@@ -51,10 +55,9 @@ public class TemplateCssBuilder {
 	private void appendTemplateCss(
 			StringBuilder css,
 			TemplateEntity template,
-			List<TemplateRowEntity> rows,
-			String cssClass) {
+			List<TemplateRowEntity> rows) {
 
-		css.append(".").append(cssClass).append(" {");
+		css.append(".template-grid {");
 		css.append("display:grid;");
 		css.append("grid-template-columns:max-content;");
 		css.append("grid-template-rows:")
@@ -82,8 +85,7 @@ public class TemplateCssBuilder {
 	private void appendRowCss(
 			StringBuilder css,
 			List<TemplateRowEntity> rows,
-			List<TemplateColumnEntity> columns,
-			String cssClass) {
+			List<TemplateColumnEntity> columns) {
 
 		Map<Integer, List<TemplateColumnEntity>> columnsByRow = columns.stream().collect(
 				Collectors.groupingBy(
@@ -101,10 +103,9 @@ public class TemplateCssBuilder {
 					Comparator.comparing(
 							TemplateColumnEntity::getColumnNumber));
 
-			css.append(".").append(cssClass)
-					.append(" .mbp-row-")
+			css.append(".template-grid > .template-grid-row[data-row-number=\"")
 					.append(rowNumber)
-					.append(" {");
+					.append("\"] {");
 
 			css.append("display:grid;");
 			css.append("grid-template-columns:");
@@ -138,81 +139,17 @@ public class TemplateCssBuilder {
 	}
 
 	/**
-	 * セル共通、空セル、行またぎ結合セル、IMAGEセルの画像枠のCSSを追加する。
-	 */
-	private void appendCommonCellCss(StringBuilder css, String cssClass) {
-
-		// セル共通スタイル
-		css.append(".").append(cssClass)
-				.append(" .mbp-template-cell {");
-		css.append("box-sizing:border-box;");
-		css.append("min-width:0;");
-		css.append("min-height:0;");
-		css.append("overflow-wrap:anywhere;");
-		css.append("white-space:pre-wrap;");
-		css.append("border:none;");
-		css.append("outline:none;");
-		css.append("background-color:transparent;");
-		css.append("font-size:10px;");
-		css.append("font-weight:normal;");
-		css.append("}\n");
-
-		// 空セル
-		css.append(".").append(cssClass)
-				.append(" .mbp-template-cell.empty {");
-		css.append("background-color:transparent;");
-		css.append("}\n");
-
-		// 行またぎ結合セル
-		css.append(".").append(cssClass)
-				.append(" .mbp-template-merged-cell {");
-		css.append("position:absolute;");
-		css.append("box-sizing:border-box;");
-		css.append("min-width:0;");
-		css.append("min-height:0;");
-		css.append("}\n");
-
-		// IMAGEセルの画像配置枠
-		css.append(".").append(cssClass)
-				.append(" .mbp-template-image-placeholder {");
-		css.append("width:100%;");
-		css.append("height:100%;");
-		css.append("min-width:0;");
-		css.append("min-height:0;");
-		css.append("box-sizing:border-box;");
-		css.append("display:flex;");
-		css.append("align-items:center;");
-		css.append("justify-content:center;");
-		css.append("border:none;");
-		css.append("overflow:hidden;");
-		css.append("}\n");
-
-		// 記事に割り当てられた画像
-		css.append(".").append(cssClass)
-				.append(" .mbp-template-image-placeholder img {");
-		css.append("display:block;");
-		css.append("max-width:100%;");
-		css.append("max-height:100%;");
-		css.append("width:auto;");
-		css.append("height:auto;");
-		css.append("object-fit:contain;");
-		css.append("}\n");
-	}
-
-	/**
 	 * セルごとのスタイルを追加する。
 	 */
 	private void appendEachCellCss(
 			StringBuilder css,
-			List<TemplateCellEntity> cells,
-			String cssClass) {
+			List<TemplateCellEntity> cells) {
 
 		for (TemplateCellEntity cell : cells) {
 
-			css.append(".").append(cssClass)
-					.append(" .mbp-cell-")
+			css.append(".template-grid .template-cell[data-cell-id=\"")
 					.append(cell.getCellId())
-					.append(" {");
+					.append("\"] {");
 
 			appendCellPosition(css, cell);
 
@@ -232,6 +169,7 @@ public class TemplateCssBuilder {
 					cell.getFontWeight());
 
 			appendCellAlign(css, cell);
+			appendCellStroke(css, cell);
 
 			TemplateTextStrokeUtil.appendTextStrokeShadow(css, cell);
 
@@ -250,7 +188,7 @@ public class TemplateCssBuilder {
 
 			css.append("}\n");
 
-			appendCellImageCss(css, cell, cssClass);
+			appendCellImageCss(css, cell);
 		}
 	}
 
@@ -263,7 +201,7 @@ public class TemplateCssBuilder {
 				&& cell.getRowSpan() > 1;
 
 		if (merged) {
-			// 行またぎセルの座標はプレビュー側で設定する。
+			// 行またぎセルの座標は親グリッド上に配置する。
 			css.append("grid-row:auto;");
 			css.append("grid-column:auto;");
 		} else {
@@ -312,22 +250,57 @@ public class TemplateCssBuilder {
 	}
 
 	/**
+	 * セル文字の縁取りをCSSに設定する。
+	 */
+	private void appendCellStroke(
+			StringBuilder css,
+			TemplateCellEntity cell) {
+
+		if (cell.getTextStrokeColor() == null
+		        || cell.getTextStrokeWidth() == null
+		        || cell.getTextStrokeWidth().compareTo(BigDecimal.ZERO) <= 0) {
+		    return;
+		}
+
+		double width = cell.getTextStrokeWidth().doubleValue();
+
+		css.append("text-shadow:");
+
+		for (int i = 0; i < 16; i++) {
+			double angle = (2 * Math.PI * i) / 16;
+			double offsetX = Math.cos(angle) * width;
+			double offsetY = Math.sin(angle) * width;
+
+			if (i > 0) {
+				css.append(",");
+			}
+
+			css.append(String.format(
+					java.util.Locale.ROOT,
+					"%.2fpx %.2fpx 0 %s",
+					offsetX,
+					offsetY,
+					cell.getTextStrokeColor()));
+		}
+
+		css.append(";");
+	}
+
+	/**
 	 * セル内画像のサイズを追加する。
 	 */
 	private void appendCellImageCss(
 			StringBuilder css,
-			TemplateCellEntity cell,
-			String cssClass) {
+			TemplateCellEntity cell) {
 
 		if (cell.getImageWidth() == null
 				&& cell.getImageHeight() == null) {
 			return;
 		}
 
-		css.append(".").append(cssClass)
-				.append(" .mbp-cell-")
+		css.append(".template-grid .template-cell[data-cell-id=\"")
 				.append(cell.getCellId())
-				.append(" img {");
+				.append("\"] img {");
 
 		css.append("max-width:100%;");
 		css.append("max-height:100%;");

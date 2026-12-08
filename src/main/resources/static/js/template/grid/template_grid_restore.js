@@ -120,7 +120,9 @@ export function restoreGrid(options = null) {
 		const rowGrid = document.createElement("div");
 
 		rowGrid.className = "template-grid-row";
+
 		rowGrid.dataset.rowNumber = rowNumber;
+		rowGrid.dataset.rowIndex = index + 1;
 		rowGrid.style.display = "grid";
 		rowGrid.style.gridTemplateColumns = rowColumns.map(column => {
 			return getTrackSize(

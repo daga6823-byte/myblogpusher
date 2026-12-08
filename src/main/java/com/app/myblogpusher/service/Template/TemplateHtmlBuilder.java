@@ -1,3 +1,4 @@
+
 /**
  * テンプレートのHTML生成を担当するビルダー
  *
@@ -34,16 +35,13 @@ public class TemplateHtmlBuilder {
 	public String build(
 			List<TemplateRowEntity> rows,
 			List<TemplateCellEntity> cells,
-			String cssClass,
 			String backgroundImageUrl,
 			Map<Long, ArticleTemplateCellEntity> articleCellMap,
 			Long userId) {
 
 		StringBuilder html = new StringBuilder();
 
-		html.append("<div class=\"mbp-template ")
-				.append(cssClass)
-				.append("\"");
+		html.append("<div class=\"template-grid\"");
 
 		if (backgroundImageUrl != null && !backgroundImageUrl.isBlank()) {
 			html.append(" style=\"background-image: url(&quot;")
@@ -74,9 +72,8 @@ public class TemplateHtmlBuilder {
 		for (TemplateRowEntity row : rows) {
 			Integer rowNumber = row.getRowNumber();
 
-			html.append("<div class=\"mbp-template-row mbp-row-")
-					.append(rowNumber)
-					.append("\" data-row-number=\"")
+			html.append("<div class=\"template-grid-row\"")
+					.append(" data-row-number=\"")
 					.append(rowNumber)
 					.append("\">");
 
@@ -110,11 +107,9 @@ public class TemplateHtmlBuilder {
 				continue;
 			}
 
-			html.append("<div class=\"mbp-template-cell ")
+			html.append("<div class=\"template-cell ")
 					.append(getCellTypeClass(cell))
-					.append(" mbp-cell-")
-					.append(cell.getCellId())
-					.append(" mbp-template-merged-cell\"")
+					.append(" merged-cell\"")
 					.append(" data-row-number=\"")
 					.append(cell.getRowNumber())
 					.append("\" data-column-number=\"")
@@ -140,9 +135,10 @@ public class TemplateHtmlBuilder {
 			Map<Long, ArticleTemplateCellEntity> articleCellMap,
 			Long userId) {
 
-		html.append("<div class=\"mbp-template-cell ")
+		html.append("<div class=\"template-cell ")
 				.append(getCellTypeClass(cell))
-				.append(" mbp-cell-")
+				.append("\"")
+				.append(" data-cell-id=\"")
 				.append(cell.getCellId())
 				.append("\"")
 				.append(" data-row-number=\"")
@@ -202,7 +198,7 @@ public class TemplateHtmlBuilder {
 
 		} else if ("IMAGE".equals(cellType)) {
 
-			html.append("<div class=\"mbp-template-image-placeholder\"")
+			html.append("<div class=\"template-image-placeholder\"")
 					.append(" data-template-image-cell=\"")
 					.append(cell.getCellId())
 					.append("\">");

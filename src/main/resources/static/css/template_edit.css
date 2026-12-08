@@ -1,8 +1,9 @@
 /*
  * template_edit.css
- * テンプレート編集画面のレイアウトと装飾を担当するCSS
+ * テンプレート編集画面専用のレイアウトと装飾
  */
 
+/* 編集画面全体 */
 .template-editor {
 	max-width: 1200px;
 	margin: 0 auto;
@@ -57,41 +58,27 @@
 
 .template-editor-toolbar button,
 .template-editor-footer button {
-
 	padding: 9px 16px;
-
 	border: none;
-
 	border-radius: 5px;
-
 	background-color: #4285f4;
-
 	color: #fff;
-
 	font-weight: bold;
-
 	cursor: pointer;
-
 	transition: background-color 0.2s;
-
 }
 
 .template-editor-toolbar button:hover,
 .template-editor-footer button:hover {
-
 	background-color: #2b6fcf;
-
 }
 
 .template-editor-toolbar button:active,
 .template-editor-footer button:active {
-
 	background-color: #1f5aa8;
-
 }
 
 /* 文字位置ボタン */
-
 .template-editor-toolbar .text-align-button,
 .template-editor-toolbar .vertical-align-button {
 	background-color: #e0e0e0;
@@ -115,97 +102,20 @@
 
 .template-editor-toolbar button:disabled,
 .template-editor-footer button:disabled {
-
 	background-color: #aaa;
-
 	color: #fff;
-
 	cursor: not-allowed;
-
 }
 
 .template-layout-editor {
 	margin-top: 32px;
 }
 
-.template-grid {
-	position: relative;
-	display: grid;
-	grid-template-columns: repeat(var(--column-count, 1), minmax(0, 1fr));
-	gap: 0;
-	width: fit-content;
-	height: fit-content;
-	min-height: 0;
-	padding: 8px;
-	border: 1px solid #666;
-	overflow: visible;
-	background-color: transparent;
-	background-repeat: no-repeat;
-	background-position: top center;
-	box-sizing: border-box;
-}
-
-/* 上辺・左辺の境界線 */
-.template-grid::before {
-	content: "";
-	position: absolute;
-	inset: 8px;
-	z-index: 3;
-	pointer-events: none;
-	background:
-		linear-gradient(#666, #666) top left / 100% 1px no-repeat,
-		linear-gradient(#666, #666) top left / 1px 100% no-repeat;
-}
-
-.template-cell {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	position: relative;
-	z-index: 1;
-	min-width: 0;
-	min-height: 0;
-	padding: 8px;
-	border: none;
-	border-right: 1px solid #666;
-	border-bottom: 1px solid #666;
-	background-color: transparent;
-	cursor: pointer;
-	overflow-wrap: anywhere;
-	text-align: center;
-	font-size: 50px;
-	font-weight: normal;
-	box-sizing: border-box;
-	overflow: hidden;
-}
-
+/* 選択中のセル */
 .template-cell.selected {
 	outline: 1px solid #0066ff;
 	outline-offset: -1px;
 	z-index: 2;
-}
-
-.template-cell.empty {
-	background-color: transparent;
-}
-
-.template-cell.variable {
-	color: #245a9b;
-}
-
-.template-cell.image {
-	color: #666;
-	background-color: transparent;
-}
-
-@media (max-width: 700px) {
-	.template-basic-info {
-		grid-template-columns: 1fr;
-	}
-
-	.template-editor {
-		padding: 12px;
-	}
 }
 
 /* 色履歴の表示領域 */
@@ -243,77 +153,47 @@
 }
 
 /* 背景画像プレビュー設定 */
-
 .template-editor-toolbar .toolbar-group {
-
 	display: flex;
-
 	align-items: center;
-
 	flex-wrap: wrap;
-
 	gap: 8px;
-
 	padding: 8px;
-
 	border: 1px solid #ccc;
-
 	border-radius: 5px;
-
 }
 
 .template-editor-toolbar .toolbar-group label {
-
 	font-size: 13px;
-
 	font-weight: bold;
-
 }
 
 .template-editor-toolbar .toolbar-group select,
-
 .template-editor-toolbar .toolbar-group input {
-
 	padding: 6px;
-
 }
 
 /* 行・列サイズ変更ハンドル */
-
 .template-resize-handle {
-
 	position: absolute;
-
 	z-index: 20;
-
 	background-color: rgba(50, 120, 220, 0.35);
-
 	transition: background-color 0.15s ease;
-
 	touch-action: none;
-
 	user-select: none;
-
 }
 
 .template-resize-handle:hover {
-
 	background-color: rgba(50, 120, 220, 0.85);
-
 }
 
 .template-resize-handle:active {
-
 	background-color: rgba(30, 90, 190, 0.95);
-
 }
 
 .column-resize-handle {
-
 	width: 10px;
-
 	cursor: col-resize;
-
 }
 
 /* 列境界：左右にタッチ判定領域を広げる */
@@ -337,15 +217,11 @@
 }
 
 .row-resize-handle {
-
 	height: 10px;
-
 	cursor: row-resize;
-
 }
 
 /* セル内容編集欄 */
-
 #cellContentEditor[hidden],
 #cellTextEditor[hidden],
 #cellVariableEditor[hidden] {
@@ -373,31 +249,45 @@
 	box-sizing: border-box;
 }
 
-/* 行ごとの列構造を持つグリッド */
-.template-grid-row {
-	position: relative;
-	grid-column: 1;
-	min-width: 0;
-	min-height: 0;
-	height: 100%;
-	box-sizing: border-box;
+/*
+ * 編集画面専用のグリッド表示
+ */
+.template-editor .template-grid {
+	border: 1px solid #666;
 }
 
-/* 行グリッド内のセル */
-.template-grid-row>.template-cell {
-	min-width: 0;
-	min-height: 0;
-	box-sizing: border-box;
-}
-
-/* 行をまたぐ結合セル */
-
-.template-grid>.template-cell {
-
+.template-editor .template-grid::before {
+	content: "";
 	position: absolute;
+	inset: 8px;
+	z-index: 3;
+	pointer-events: none;
+	background:
+		linear-gradient(#666, #666) top left / 100% 1px no-repeat,
+		linear-gradient(#666, #666) top left / 1px 100% no-repeat;
+}
 
-	box-sizing: border-box;
+.template-editor .template-cell {
+	border: none;
+	border-right: 1px solid #666;
+	border-bottom: 1px solid #666;
+}
 
-	z-index: 2;
+/*
+ * テンプレート編集画面専用
+ * セル選択用カーソル
+ */
+.template-editor .template-cell {
+	cursor: pointer;
+}
 
+/* モバイル表示 */
+@media (max-width: 700px) {
+	.template-basic-info {
+		grid-template-columns: 1fr;
+	}
+
+	.template-editor {
+		padding: 12px;
+	}
 }

@@ -80,13 +80,11 @@ public class TemplateRenderService {
 			}
 		}
 
-		String cssClass = "mbp-template-" + templateId;
 		String cssFileName = TemplateCssUtil.generateCssFileName(template);
 
 		String html = templateHtmlBuilder.build(
 				rows,
 				cells,
-				cssClass,
 				backgroundImageUrl,
 				articleCellMap,
 				userId);
@@ -95,8 +93,7 @@ public class TemplateRenderService {
 				template,
 				rows,
 				columns,
-				cells,
-				cssClass);
+				cells);
 
 		Map<String, String> result = new HashMap<>();
 		result.put("html", html);

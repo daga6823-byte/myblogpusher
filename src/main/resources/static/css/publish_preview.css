@@ -1,92 +1,16 @@
-
 /*
  * publish_preview.css
  * 投稿前確認画面専用の表示調整
  */
 
-/* 投稿前確認画面のテンプレート表示領域 */
 #articleContentPreview {
-    min-width: 0;
-    max-width: 100%;
-    box-sizing: border-box;
+	min-width: 0;
+	max-width: 100%;
+	box-sizing: border-box;
 }
 
-/* テンプレート全体 */
-#articleContentPreview .mbp-template {
-    position: relative;
-    display: grid;
-    grid-template-columns: max-content;
-    width: fit-content;
-    max-width: none;
-    height: fit-content;
-    box-sizing: border-box;
-    padding: 0;
-    border: none;
-    gap: 0;
-}
-
-/* 行ごとの独立グリッド */
-#articleContentPreview .mbp-template-row {
-    display: grid;
-    min-width: 0;
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-    border: none;
-    gap: 0;
-}
-
-/* セル */
-#articleContentPreview .mbp-template-cell {
-    position: relative;
-    box-sizing: border-box;
-    min-width: 0;
-    min-height: 0;
-    border: none !important;
-    outline: none !important;
-    cursor: default;
-}
-
-/* 行またぎ結合セル */
-#articleContentPreview .mbp-template-merged-cell {
-    position: absolute;
-    z-index: 1;
-    box-sizing: border-box;
-}
-
-/* 空セル */
-#articleContentPreview .mbp-template-cell.empty {
-    color: transparent;
-    background-color: transparent;
-}
-
-/* 画像プレースホルダー */
-#articleContentPreview .mbp-template-image-placeholder {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    height: 100%;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-    border: none;
-    box-sizing: border-box;
-}
-
-/* 画像 */
-#articleContentPreview .mbp-template-image-placeholder img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-}
-
-/* テンプレート適用時のプレビュー領域 */
-#articleContentPreview:has(.mbp-template) {
-    overflow: visible;
-    width: 100%;
-    box-sizing: border-box;
+#articleContentPreview:has(.template-grid) {
+	overflow: visible;
+	width: 100%;
+	box-sizing: border-box;
 }

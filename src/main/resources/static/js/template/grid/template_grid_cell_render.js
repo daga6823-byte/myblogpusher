@@ -115,25 +115,36 @@ function applyCellContent(cell, cellData, enableSelection) {
 
 			break;
 
-		case "IMAGE":
+		case "IMAGE": {
+
+			const placeholder = document.createElement("div");
+
+			placeholder.className = "template-image-placeholder";
+
 			if (cellData.imageUrl) {
+
 				const image = document.createElement("img");
+
 				image.src = cellData.imageUrl;
+
 				image.alt = "テンプレート画像";
-				image.style.maxWidth = "100%";
-				image.style.maxHeight = "100%";
-				image.style.objectFit = "contain";
 
 				if (cellData.imageWidth) {
-					image.style.width =
-						`${cellData.imageWidth}px`;
+					image.style.width = `${cellData.imageWidth}px`;
 				}
 
-				cell.replaceChildren(image);
+				placeholder.appendChild(image);
+
 			} else {
-				cell.textContent = "画像";
+
+				placeholder.textContent = "画像";
+
 			}
+
+			cell.replaceChildren(placeholder);
+
 			break;
+		}
 
 		case "EMPTY":
 
