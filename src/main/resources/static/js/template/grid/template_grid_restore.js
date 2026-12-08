@@ -63,16 +63,24 @@ export function restoreGrid(options = null) {
 		return;
 	}
 
+	const PREVIEW_SCALE = 5;
+
 	const getTrackSize = (value, unit) => {
+
 		if (unit === "auto") {
 			return "auto";
 		}
 
-		if (unit === "px") {
-			return `${Number(value)}px`;
+		const scale = isPreview ? 1 : PREVIEW_SCALE;
+		const actualUnit = unit ?? "fr";
+		const numericValue = Number(value ?? 1);
+
+		// 比率指定はそのまま。固定寸法だけ編集画面で5倍にする。
+		if (actualUnit === "%" || actualUnit === "fr") {
+			return `${numericValue}${actualUnit}`;
 		}
 
-		return `${value ?? 1}${unit ?? "fr"}`;
+		return `${numericValue * scale}${actualUnit}`;
 	};
 
 	const columnsByRow = new Map();
