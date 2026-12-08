@@ -17,17 +17,17 @@ import org.springframework.stereotype.Service;
 
 import com.app.myblogpusher.entity.UserRepositoryEntity;
 import com.app.myblogpusher.entity.Article.ArticleEntity;
-import com.app.myblogpusher.service.HugoArticleService;
+import com.app.myblogpusher.service.Facade.HugoFacadeService;
 
 @Service
 public class GitHubPushService {
 
 	private final GitWorkspaceService gitWorkspaceService;
-	private final HugoArticleService hugoArticleService;
+	private final HugoFacadeService hugoArticleService;
 
 	public GitHubPushService(
 			GitWorkspaceService gitWorkspaceService,
-			HugoArticleService hugoArticleService) {
+			HugoFacadeService hugoArticleService) {
 
 		this.gitWorkspaceService = gitWorkspaceService;
 		this.hugoArticleService = hugoArticleService;
