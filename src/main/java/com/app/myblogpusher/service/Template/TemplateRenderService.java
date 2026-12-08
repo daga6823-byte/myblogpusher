@@ -464,10 +464,12 @@ public class TemplateRenderService {
 				// 通常セルは行グリッドの1行目に配置する。
 				css.append("grid-row:1;");
 				css.append("grid-column:")
-						.append(cell.getColumnNumber())
-						.append(" / span ")
-						.append(cell.getColumnSpan())
-						.append(";");
+		        .append(cell.getColumnNumber())
+		        .append(" / span ")
+		        .append(cell.getColumnSpan() != null
+		                ? cell.getColumnSpan()
+		                : 1)
+		        .append(";");
 			}
 
 			appendCssProperty(
