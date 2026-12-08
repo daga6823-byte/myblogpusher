@@ -12,7 +12,6 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,8 +45,9 @@ public class PublishedArticleSyncService {
 	/**
 	 * GitHub上の記事をArticleテーブルへ同期する。
 	 *
-	 * GitHubのファイルSHAを比較し、変更された記事だけ本文を取得する。
-	 * 新規記事は必ず取得し、GitHubから削除された記事はDBから削除する。
+	 * DBに登録済みのユーザー所有記事だけをGitHubと同期する。
+	 * GitHubにのみ存在する記事はDBへ追加しない。
+	 * GitHubから削除された記事はDBから削除する。
 	 */
 	@Async
 	public void syncArticles(
@@ -67,26 +67,28 @@ public class PublishedArticleSyncService {
 			for (GitHubApiService.GitHubMarkdownFile file : files) {
 
 				String hugoPath = file.path()
-				        .replaceFirst("^content/", "")
-				        .replaceFirst("\\.md$", "");
+						.replaceFirst("^content/", "")
+						.replaceFirst("\\.md$", "");
 
 				// index.mdは通常記事ではないため、Article同期対象から除外する。
 				// githubPathsにも追加しないことで、既存のArticleレコードも削除対象にする。
 				if (hugoPath.equals("index") || hugoPath.endsWith("/index")) {
-				    continue;
+					continue;
 				}
 
 				githubPaths.add(hugoPath);
 
-				Optional<ArticleEntity> existing = articleRepository.findByUserIdAndHugoPath(
+				ArticleEntity existing = articleRepository.findByUserIdAndHugoPath(
 						userId,
-						hugoPath);
+						hugoPath).orElse(null);
 
-				// 新規記事、またはGitHub上で変更された記事だけ本文を取得
-				boolean needsSync = existing.isEmpty()
-						|| !Objects.equals(
-								existing.get().getGithubSha(),
-								file.sha());
+				// DBに登録済みの、このユーザー所有の記事だけを同期する
+				if (existing == null) {
+					continue;
+				}
+				boolean needsSync = !Objects.equals(
+						existing.getGithubSha(),
+						file.sha());
 
 				if (!needsSync) {
 					continue;
@@ -101,19 +103,15 @@ public class PublishedArticleSyncService {
 					continue;
 				}
 
-				Long articleId = existing
-						.map(ArticleEntity::getArticleId)
-						.orElse(null);
-
 				ArticleEntity article = articleService.saveFromGitHub(
-				        articleId,
-				        userId,
-				        summary.getSlug(),
-				        summary.getHugoPath(),
-				        summary.getTitle(),
-				        summary.getContent(),
-				        summary.getUpdateDate(),
-				        summary.getThumbnailUrl());
+						existing.getArticleId(),
+						userId,
+						summary.getSlug(),
+						summary.getHugoPath(),
+						summary.getTitle(),
+						summary.getContent(),
+						summary.getUpdateDate(),
+						summary.getThumbnailUrl());
 
 				// 本文の同期に成功した場合だけ同期情報を更新
 				article.setGithubSha(file.sha());

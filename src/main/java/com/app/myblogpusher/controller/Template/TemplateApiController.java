@@ -23,9 +23,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.app.myblogpusher.entity.UserMaster;
 import com.app.myblogpusher.entity.Article.ArticleTemplateCellEntity;
+import com.app.myblogpusher.entity.Article.ArticleTemplateColumnEntity;
 import com.app.myblogpusher.entity.Article.ArticleTemplateEntity;
 import com.app.myblogpusher.entity.Template.TemplateEntity;
 import com.app.myblogpusher.service.Article.ArticleTemplateCellService;
+import com.app.myblogpusher.service.Article.ArticleTemplateColumnService;
 import com.app.myblogpusher.service.Article.ArticleTemplateSaveService;
 import com.app.myblogpusher.service.Article.ArticleTemplateService;
 import com.app.myblogpusher.service.Template.TemplateEditService;
@@ -48,6 +50,7 @@ public class TemplateApiController {
 	private final TemplateRenderService templateRenderService;
 	private final ArticleTemplateService articleTemplateService;
 	private final ArticleTemplateCellService articleTemplateCellService;
+	private final ArticleTemplateColumnService articleTemplateColumnService;
 	private final ArticleTemplateSaveService articleTemplateSaveService;
 	private final TemplateEditService templateEditService;
 
@@ -211,6 +214,7 @@ public class TemplateApiController {
 
 		ArticleTemplateEntity settings = null;
 		List<ArticleTemplateCellEntity> cells = List.of();
+		List<ArticleTemplateColumnEntity> columns = List.of();
 
 		if (workId != null) {
 
@@ -219,9 +223,11 @@ public class TemplateApiController {
 					.orElse(null);
 
 			if (settings != null && settings.getTemplateId().equals(templateId)) {
-				cells = articleTemplateCellService.findByWorkId(userId, workId);
+			    cells = articleTemplateCellService.findByWorkId(userId, workId);
+			    columns = articleTemplateColumnService.findByWorkId(
+			            userId, workId, templateId);
 			} else {
-				settings = null;
+			    settings = null;
 			}
 
 		} else if (articleId != null) {
@@ -231,9 +237,11 @@ public class TemplateApiController {
 					.orElse(null);
 
 			if (settings != null && settings.getTemplateId().equals(templateId)) {
-				cells = articleTemplateCellService.findByArticleId(userId, articleId);
+			    cells = articleTemplateCellService.findByArticleId(userId, articleId);
+			    columns = articleTemplateColumnService.findByArticleId(
+			            userId, articleId, templateId);
 			} else {
-				settings = null;
+			    settings = null;
 			}
 		}
 
@@ -245,6 +253,7 @@ public class TemplateApiController {
 		result.put("backgroundColor",
 				settings != null ? settings.getBackgroundColor() : null);
 		result.put("cells", cells);
+		result.put("columns", columns);
 
 		return ResponseEntity.ok(result);
 	}
@@ -270,7 +279,8 @@ public class TemplateApiController {
 				request.templateId(),
 				request.backgroundImageAssetId(),
 				request.backgroundColor(),
-				request.cells());
+				request.cells(),
+				request.columns());
 
 		return ResponseEntity.ok(Map.of("saved", true));
 	}
@@ -278,12 +288,13 @@ public class TemplateApiController {
 	/**
 	 * 記事テンプレート設定の保存リクエスト
 	 */
-	public record ArticleTemplateSaveRequest(
+	private record ArticleTemplateSaveRequest(
 			Long workId,
 			Long articleId,
 			Long templateId,
 			Long backgroundImageAssetId,
 			String backgroundColor,
-			List<ArticleTemplateCellEntity> cells) {
+			List<ArticleTemplateCellEntity> cells,
+			List<ArticleTemplateColumnEntity> columns) {
 	}
 }

@@ -12,6 +12,7 @@ import { restoreGrid } from "../facade/template_grid_facade.js";
 let selectedTemplate = null;
 let selectedTemplateSettings = null;
 let insertPosition = null;
+let selectedTemplateColumnsJson = "[]";
 
 /**
  * 記事テンプレート設定の保存先IDを取得する。
@@ -287,6 +288,14 @@ async function selectTemplate(template) {
 		const preview = document.getElementById("templatePreview")
 			.querySelector(".template-preview-grid");
 
+		// 保存済みの記事専用列幅をプレビューに反映する。
+		if (selectedTemplateSettings?.columns?.length) {
+			applyArticleColumnWidths(
+				preview,
+				selectedTemplateSettings.columns
+			);
+		}
+
 		const assignments = document.getElementById(
 			"templateImageAssignments"
 		);
@@ -362,6 +371,7 @@ function renderTemplatePreview(result, settings, masterBackgroundColor) {
 
 	const rows = JSON.parse(result.rowsJson || "[]");
 	const columns = JSON.parse(result.columnsJson || "[]");
+	selectedTemplateColumnsJson = JSON.stringify(columns);
 	const cells = JSON.parse(result.cellsJson || "[]");
 
 	preview.replaceChildren();
@@ -394,8 +404,15 @@ function renderTemplatePreview(result, settings, masterBackgroundColor) {
 	renderVariableInputs(
 		preview,
 		variableInputs,
-		settings?.cells ?? []
+		settings?.cells ?? [],
+		() => updateArticleColumnWidths(
+			templateElement,
+			columns
+		)
 	);
+
+	// 初期表示時にも記事固有の列幅を反映する。
+	updateArticleColumnWidths(templateElement, columns);
 
 	renderBackgroundImageSelector(
 		templateElement,
@@ -596,6 +613,181 @@ function renderBackgroundColorSelector(
 }
 
 /**
+ * 保存済みの記事専用列幅をプレビューに反映する。
+ *
+ * マスターの列幅には変更を加えない。
+ */
+function applyArticleColumnWidths(templateElement, columns) {
+
+	if (!templateElement || !Array.isArray(columns)) {
+		return;
+	}
+
+	const columnsByRow = new Map();
+
+	for (const column of columns) {
+
+		const rowNumber = Number(column.rowNumber);
+		const columnNumber = Number(column.columnNumber);
+		const width = Number(column.width);
+		const widthUnit = column.widthUnit;
+
+		if (
+			!Number.isInteger(rowNumber)
+			|| !Number.isInteger(columnNumber)
+			|| !Number.isFinite(width)
+			|| width <= 0
+			|| !widthUnit
+		) {
+			continue;
+		}
+
+		if (!columnsByRow.has(rowNumber)) {
+			columnsByRow.set(rowNumber, []);
+		}
+
+		columnsByRow.get(rowNumber).push({
+			columnNumber,
+			width,
+			widthUnit
+		});
+	}
+
+	for (const [rowNumber, rowColumns] of columnsByRow) {
+
+		const row = templateElement.querySelector(
+			`.template-grid-row[data-row-number="${rowNumber}"]`
+		);
+
+		if (!row) {
+			continue;
+		}
+
+		rowColumns.sort(
+			(a, b) => a.columnNumber - b.columnNumber
+		);
+
+		row.style.gridTemplateColumns = rowColumns
+			.map(column => `${column.width}${column.widthUnit}`)
+			.join(" ");
+	}
+}
+
+/**
+ * 記事固有の変数値に合わせてプレビューの列幅を調整する。
+ *
+ * マスターの列幅を下限として拡張し、
+ * レイアウト確定後の実際の列幅を記事専用データとして返す。
+ */
+function updateArticleColumnWidths(templateElement, columns) {
+	const expandableColumns = new Set();
+
+	templateElement.querySelectorAll(
+		'[data-cell-type="VARIABLE"]'
+	).forEach(cell => {
+		const value = cell.dataset.articleVariableValue
+			?? cell.textContent
+			?? "";
+
+		if (!value.trim()) {
+			return;
+		}
+
+		const rowNumber = Number(cell.dataset.rowNumber);
+		const columnNumber = Number(cell.dataset.columnNumber);
+		const columnSpan = Number(cell.dataset.columnSpan || 1);
+
+		for (let i = 0; i < columnSpan; i++) {
+			expandableColumns.add(
+				`${rowNumber}:${columnNumber + i}`
+			);
+		}
+
+		cell.style.minWidth = "max-content";
+		cell.style.whiteSpace = "nowrap";
+		cell.style.overflow = "visible";
+		cell.style.overflowWrap = "normal";
+	});
+
+	const articleColumns = [];
+
+	const rowNumbers = [
+		...new Set(columns.map(column => Number(column.rowNumber)))
+	];
+
+	rowNumbers.forEach(rowNumber => {
+		const row = templateElement.querySelector(
+			`.template-grid-row[data-row-number="${rowNumber}"]`
+		);
+
+		if (!row) {
+			throw new Error(
+				`プレビューの行が見つかりません。rowNumber=${rowNumber}`
+			);
+		}
+
+		const rowColumns = columns
+			.filter(column => Number(column.rowNumber) === rowNumber)
+			.sort((a, b) =>
+				Number(a.columnNumber) - Number(b.columnNumber)
+			);
+
+		const tracks = rowColumns.map(column => {
+			const columnNumber = Number(column.columnNumber);
+
+			const width = column.width != null
+				? `${column.width}${column.widthUnit || "px"}`
+				: "auto";
+
+			if (!expandableColumns.has(
+				`${rowNumber}:${columnNumber}`
+			)) {
+				return width;
+			}
+
+			if (column.widthUnit?.toLowerCase() === "fr") {
+				return `minmax(max-content, ${width})`;
+			}
+
+			return `minmax(${width}, max-content)`;
+		});
+
+		row.style.gridTemplateColumns = tracks.join(" ");
+
+		// ブラウザがレイアウトを確定した後の実際の列幅を取得する。
+		const resolvedTracks = getComputedStyle(row)
+			.gridTemplateColumns
+			.trim()
+			.split(/\s+/);
+
+		if (resolvedTracks.length !== rowColumns.length) {
+			throw new Error(
+				`列幅を正しく取得できません。rowNumber=${rowNumber}`
+			);
+		}
+
+		rowColumns.forEach((column, index) => {
+			const width = Number.parseFloat(resolvedTracks[index]);
+
+			if (!Number.isFinite(width) || width <= 0) {
+				throw new Error(
+					`列幅が不正です。rowNumber=${rowNumber}, columnNumber=${column.columnNumber}`
+				);
+			}
+
+			articleColumns.push({
+				rowNumber,
+				columnNumber: Number(column.columnNumber),
+				width,
+				widthUnit: "px"
+			});
+		});
+	});
+
+	return articleColumns;
+}
+
+/**
  * 記事用の変数入力欄を表示する。
  *
  * テンプレート編集画面で作成済みの表示内容は変更せず、
@@ -604,7 +796,12 @@ function renderBackgroundColorSelector(
  * 同じ変数名を持つセルは、ひとつの入力欄でまとめて更新する。
  * マスターテンプレートのHTML・CSSやセル構造は再生成しない。
  */
-function renderVariableInputs(preview, variableInputs, savedCells) {
+function renderVariableInputs(
+	preview,
+	variableInputs,
+	savedCells,
+	onValueChange
+) {
 	const variableElements = preview.querySelectorAll(
 		'[data-cell-type="VARIABLE"]'
 	);
@@ -666,6 +863,8 @@ function renderVariableInputs(preview, variableInputs, savedCells) {
 				element.textContent = displayValue;
 				element.style.whiteSpace = "pre-wrap";
 			});
+
+			onValueChange?.();
 		};
 
 		// 保存済みの値を入力欄とプレビューの両方へ反映する。
@@ -784,6 +983,15 @@ async function saveTemplateSettings() {
 		return;
 	}
 
+	const baseColumns = selectedTemplateSettings?.columns?.length
+		? selectedTemplateSettings.columns
+		: JSON.parse(selectedTemplateColumnsJson);
+
+	const articleColumns = updateArticleColumnWidths(
+		templateElement,
+		baseColumns
+	);
+
 	const cells = [];
 
 	templateElement.querySelectorAll(
@@ -819,7 +1027,8 @@ async function saveTemplateSettings() {
 				? Number(templateElement.dataset.backgroundImageAssetId)
 				: null,
 		backgroundColor,
-		cells
+		cells,
+		columns: articleColumns
 	};
 
 	const csrfToken = document.querySelector(
@@ -845,9 +1054,11 @@ async function saveTemplateSettings() {
 		}
 
 		selectedTemplateSettings = {
+			templateId: requestBody.templateId,
 			backgroundImageAssetId: requestBody.backgroundImageAssetId,
 			backgroundColor: requestBody.backgroundColor,
-			cells
+			cells,
+			columns: articleColumns
 		};
 
 		alert("テンプレート設定を保存しました。");
