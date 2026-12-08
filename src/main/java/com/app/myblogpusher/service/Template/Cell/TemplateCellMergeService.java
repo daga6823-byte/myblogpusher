@@ -4,7 +4,7 @@
  *
  * 指定範囲のセル結合と、結合セルの分割を行う。
  */
-package com.app.myblogpusher.service.Template;
+package com.app.myblogpusher.service.Template.Cell;
 
 import java.util.List;
 

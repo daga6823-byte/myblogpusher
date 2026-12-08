@@ -4,7 +4,7 @@
  *
  * セルの配置位置、結合範囲、既存セルとの重複を検証して保存する。
  */
-package com.app.myblogpusher.service.Template;
+package com.app.myblogpusher.service.Template.Cell;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

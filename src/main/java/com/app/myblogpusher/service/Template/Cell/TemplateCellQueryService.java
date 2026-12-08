@@ -4,7 +4,7 @@
  *
  * テンプレートIDをもとにセル情報を取得する。
  */
-package com.app.myblogpusher.service.Template;
+package com.app.myblogpusher.service.Template.Cell;
 
 import java.util.List;
 

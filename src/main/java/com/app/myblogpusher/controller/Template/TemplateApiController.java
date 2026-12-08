@@ -50,7 +50,7 @@ public class TemplateApiController {
 	private final ArticleTemplateCellService articleTemplateCellService;
 	private final ArticleTemplateSaveService articleTemplateSaveService;
 	private final TemplateEditService templateEditService;
-	
+
 	// テンプレートを新規登録する
 	@PostMapping
 	public ResponseEntity<?> create(@RequestBody TemplateEntity template, HttpSession session) {
@@ -128,10 +128,12 @@ public class TemplateApiController {
 	 * テンプレートのHTML・CSSを生成する。
 	 *
 	 * ログインユーザー本人が所有するテンプレートのみ生成できる。
+	 * articleIdが指定された場合は記事固有のセル設定を反映する。
 	 */
 	@GetMapping("/{templateId}/render")
 	public ResponseEntity<?> generateTemplate(
 			@PathVariable Long templateId,
+			@RequestParam(required = false) Long articleId,
 			HttpSession session) {
 
 		UserMaster loginUser = LoginUserUtil.getLoginUser(session);
@@ -140,9 +142,21 @@ public class TemplateApiController {
 			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
 		}
 
+		Long userId = loginUser.getUserId();
+
+		List<ArticleTemplateCellEntity> articleCells = List.of();
+
+		if (articleId != null) {
+			articleCells = articleTemplateCellService.findByArticleId(
+					userId,
+					articleId);
+		}
+
 		Map<String, String> result = templateRenderService.generate(
-				loginUser.getUserId(),
-				templateId);
+				userId,
+				templateId,
+				null,
+				articleCells);
 
 		return ResponseEntity.ok(result);
 	}

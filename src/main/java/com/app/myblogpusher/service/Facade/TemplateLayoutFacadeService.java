@@ -15,12 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
 import com.app.myblogpusher.entity.Template.TemplateCellEntity;
 import com.app.myblogpusher.entity.Template.TemplateColumnEntity;
 import com.app.myblogpusher.entity.Template.TemplateRowEntity;
-import com.app.myblogpusher.service.Template.TemplateCellMergeService;
-import com.app.myblogpusher.service.Template.TemplateCellQueryService;
-import com.app.myblogpusher.service.Template.TemplateCellSaveService;
 import com.app.myblogpusher.service.Template.TemplateColumnLayoutService;
 import com.app.myblogpusher.service.Template.TemplateLayoutDeleteService;
 import com.app.myblogpusher.service.Template.TemplateRowLayoutService;
+import com.app.myblogpusher.service.Template.Cell.TemplateCellMergeService;
+import com.app.myblogpusher.service.Template.Cell.TemplateCellQueryService;
+import com.app.myblogpusher.service.Template.Cell.TemplateCellSaveService;
 
 import lombok.RequiredArgsConstructor;
 
