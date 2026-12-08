@@ -24,8 +24,8 @@ function getArticleTemplateIds() {
 	)?.value;
 
 	return {
-		workId: workId ? Number(workId) : null,
-		articleId: !workId && window.articleId
+		workId: null,
+		articleId: window.articleId
 			? Number(window.articleId)
 			: null
 	};
