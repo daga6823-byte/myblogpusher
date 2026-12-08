@@ -373,26 +373,6 @@
 	box-sizing: border-box;
 }
 
-/*
- * テンプレート選択プレビュー・記事挿入用
- * 編集用のグリッド線を表示しない。
- */
-
-.template-preview-grid,
-.template-article-grid {
-	border: none;
-}
-
-.template-preview-grid::before,
-.template-article-grid::before {
-	display: none;
-}
-
-.template-preview-grid>.template-cell,
-.template-article-grid>.template-cell {
-	border: none;
-}
-
 /* 行ごとの列構造を持つグリッド */
 .template-grid-row {
 	position: relative;

@@ -63,24 +63,16 @@ export function restoreGrid(options = null) {
 		return;
 	}
 
-	const PREVIEW_SCALE = 5;
-
 	const getTrackSize = (value, unit) => {
-
 		if (unit === "auto") {
-
 			return "auto";
-
 		}
 
 		if (unit === "px") {
-
-			return `${Number(value) * PREVIEW_SCALE}px`;
-
+			return `${Number(value)}px`;
 		}
 
 		return `${value ?? 1}${unit ?? "fr"}`;
-
 	};
 
 	const columnsByRow = new Map();
