@@ -20,13 +20,17 @@ let selectedTemplateColumnsJson = "[]";
  * 下書きIDが存在する場合は下書きを優先する。
  */
 function getArticleTemplateIds() {
-	const workId = document.querySelector(
+	const workIdValue = document.querySelector(
 		'input[name="workId"]'
 	)?.value;
 
+	const workId = workIdValue
+		? Number(workIdValue)
+		: null;
+
 	return {
-		workId: null,
-		articleId: window.articleId
+		workId: Number.isFinite(workId) ? workId : null,
+		articleId: workId === null && window.articleId
 			? Number(window.articleId)
 			: null
 	};

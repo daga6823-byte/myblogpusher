@@ -59,7 +59,8 @@ public class ArticleTemplateColumnService {
 	 * 記事専用列幅を保存する。
 	 *
 	 * workIdとarticleIdのどちらか一方を指定する。
-	 * 既存の列幅を削除してから、新しい列幅を保存する。
+	 * 既存レコードは更新し、新しい列幅は追加する。
+	 * リクエストに含まれない既存レコードは削除する。
 	 */
 	@Transactional
 	public void save(
@@ -79,53 +80,88 @@ public class ArticleTemplateColumnService {
 					"workIdとarticleIdのどちらか一方を指定してください。");
 		}
 
+		List<ArticleTemplateColumnEntity> existingColumns;
+
 		if (workId != null) {
-			repository.deleteByUserIdAndWorkIdAndTemplateId(
-					userId,
-					workId,
-					templateId);
+			existingColumns = repository
+					.findByUserIdAndWorkIdAndTemplateIdOrderByRowNumberAscColumnNumberAsc(
+							userId,
+							workId,
+							templateId);
 		} else {
-			repository.deleteByUserIdAndArticleIdAndTemplateId(
-					userId,
-					articleId,
-					templateId);
+			existingColumns = repository
+					.findByUserIdAndArticleIdAndTemplateIdOrderByRowNumberAscColumnNumberAsc(
+							userId,
+							articleId,
+							templateId);
 		}
 
-		if (columns == null || columns.isEmpty()) {
-			return;
+		if (columns == null) {
+			columns = List.of();
 		}
 
 		LocalDateTime now = LocalDateTime.now();
 
-		for (ArticleTemplateColumnEntity column : columns) {
+		List<ArticleTemplateColumnEntity> saveColumns = new java.util.ArrayList<>();
 
-			if (column == null
-					|| column.getRowNumber() == null
-					|| column.getRowNumber() < 1
-					|| column.getColumnNumber() == null
-					|| column.getColumnNumber() < 1
-					|| column.getWidth() == null
-					|| column.getWidth().compareTo(BigDecimal.ZERO) <= 0
-					|| column.getWidthUnit() == null
+		List<ArticleTemplateColumnEntity> deleteColumns = new java.util.ArrayList<>(existingColumns);
+
+		for (ArticleTemplateColumnEntity input : columns) {
+
+			if (input == null
+					|| input.getRowNumber() == null
+					|| input.getRowNumber() < 1
+					|| input.getColumnNumber() == null
+					|| input.getColumnNumber() < 1
+					|| input.getWidth() == null
+					|| input.getWidth().compareTo(BigDecimal.ZERO) <= 0
+					|| input.getWidthUnit() == null
 					|| !List.of("px", "%", "rem", "em", "vw", "vh", "fr")
-							.contains(column.getWidthUnit())) {
+							.contains(input.getWidthUnit())) {
 				throw new IllegalArgumentException(
 						"記事専用列幅の情報が不正です。");
 			}
 
-			column.setId(null);
-			column.setUserId(userId);
-			column.setWorkId(workId);
-			column.setArticleId(articleId);
-			column.setTemplateId(templateId);
+			ArticleTemplateColumnEntity target = existingColumns.stream()
+					.filter(existing -> existing.getRowNumber().equals(input.getRowNumber())
+							&& existing.getColumnNumber().equals(input.getColumnNumber()))
+					.findFirst()
+					.orElse(null);
 
-			if (column.getCreateDate() == null) {
-				column.setCreateDate(now);
+			if (target != null) {
+				// 既存レコードを更新する。IDと作成日時は維持する。
+				target.setWidth(input.getWidth());
+				target.setWidthUnit(input.getWidthUnit());
+				target.setUpdateDate(now);
+
+				deleteColumns.remove(target);
+
+			} else {
+				// 既存レコードがない場合のみ新規登録する。
+				input.setId(null);
+				input.setUserId(userId);
+				input.setWorkId(workId);
+				input.setArticleId(articleId);
+				input.setTemplateId(templateId);
+				input.setCreateDate(now);
+				input.setUpdateDate(now);
+
+				saveColumns.add(input);
 			}
 
-			column.setUpdateDate(now);
+			if (target != null) {
+				saveColumns.add(target);
+			}
 		}
 
-		repository.saveAll(columns);
+		// リクエストから消えた列幅だけ削除する。
+		if (!deleteColumns.isEmpty()) {
+			repository.deleteAll(deleteColumns);
+		}
+
+		// 既存レコードはUPDATE、新規レコードだけINSERTされる。
+		if (!saveColumns.isEmpty()) {
+			repository.saveAll(saveColumns);
+		}
 	}
 }
