@@ -216,37 +216,52 @@ public class TemplateApiController {
 		List<ArticleTemplateCellEntity> cells = List.of();
 		List<ArticleTemplateColumnEntity> columns = List.of();
 
-		if (workId != null) {
+		boolean useWorkSettings = false;
 
+		// まずworkId側の設定を検索する。
+		if (workId != null) {
 			settings = articleTemplateService
 					.findByWorkId(userId, workId)
 					.orElse(null);
 
-			if (settings != null && settings.getTemplateId().equals(templateId)) {
-			    cells = articleTemplateCellService.findByWorkId(userId, workId);
-			    columns = articleTemplateColumnService.findByWorkId(
-			            userId, workId, templateId);
-			} else {
-			    settings = null;
+			useWorkSettings = settings != null
+					&& templateId.equals(settings.getTemplateId());
+
+			if (!useWorkSettings) {
+				settings = null;
 			}
+		}
 
-		} else if (articleId != null) {
-
+		// workId側に該当する設定がなければarticleId側を検索する。
+		if (!useWorkSettings && articleId != null) {
 			settings = articleTemplateService
 					.findByArticleId(userId, articleId)
 					.orElse(null);
 
-			if (settings != null && settings.getTemplateId().equals(templateId)) {
-			    cells = articleTemplateCellService.findByArticleId(userId, articleId);
-			    columns = articleTemplateColumnService.findByArticleId(
-			            userId, articleId, templateId);
+			if (settings == null
+					|| !templateId.equals(settings.getTemplateId())) {
+				settings = null;
+			}
+		}
+
+		// 設定が見つかった側からセルと列を取得する。
+		if (settings != null) {
+			if (useWorkSettings) {
+				cells = articleTemplateCellService
+						.findByWorkId(userId, workId);
+
+				columns = articleTemplateColumnService.findByWorkId(
+						userId, workId, templateId);
 			} else {
-			    settings = null;
+				cells = articleTemplateCellService
+						.findByArticleId(userId, articleId);
+
+				columns = articleTemplateColumnService.findByArticleId(
+						userId, articleId, templateId);
 			}
 		}
 
 		Map<String, Object> result = new java.util.HashMap<>();
-
 		result.put("templateId", templateId);
 		result.put("backgroundImageAssetId",
 				settings != null ? settings.getBackgroundImageAssetId() : null);

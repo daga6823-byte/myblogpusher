@@ -15,22 +15,19 @@ let insertPosition = null;
 let selectedTemplateColumnsJson = "[]";
 
 /**
- * 記事テンプレート設定の保存先IDを取得する。
+ * 記事テンプレート設定の取得先・保存先IDを取得する。
  *
- * 下書きIDが存在する場合は下書きを優先する。
+ * 取得時はworkIdとarticleIdの両方を使用する。
+ * 保存時はworkIdを優先する。
  */
 function getArticleTemplateIds() {
-	const workIdValue = document.querySelector(
+	const workId = document.querySelector(
 		'input[name="workId"]'
 	)?.value;
 
-	const workId = workIdValue
-		? Number(workIdValue)
-		: null;
-
 	return {
 		workId: workId ? Number(workId) : null,
-		articleId: !workId && window.articleId
+		articleId: window.articleId
 			? Number(window.articleId)
 			: null
 	};
@@ -46,7 +43,9 @@ async function fetchArticleTemplateSettings(templateId) {
 
 	if (ids.workId !== null) {
 		params.set("workId", ids.workId);
-	} else if (ids.articleId !== null) {
+	}
+
+	if (ids.articleId !== null) {
 		params.set("articleId", ids.articleId);
 	}
 
@@ -1026,7 +1025,7 @@ async function saveTemplateSettings() {
 
 	const requestBody = {
 		workId: ids.workId,
-		articleId: ids.articleId,
+		articleId: ids.workId !== null ? null : ids.articleId,
 		templateId: selectedTemplate.templateId,
 		backgroundImageAssetId:
 			templateElement.dataset.backgroundImageAssetId
