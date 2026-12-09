@@ -238,6 +238,7 @@ async function openTemplateModal() {
 			const button = document.createElement("button");
 
 			button.type = "button";
+			button.className = "btn-correct";
 			button.textContent = template.templateName;
 			button.dataset.templateId = template.templateId;
 
@@ -454,6 +455,7 @@ function renderBackgroundImageSelector(preview, assignments, settings) {
 	const button = document.createElement("button");
 
 	button.type = "button";
+	button.className = "btn-correct";
 	button.textContent = settings?.backgroundImageAssetId
 		? `背景画像設定済み（ID: ${settings.backgroundImageAssetId}）`
 		: "背景画像を選択";
