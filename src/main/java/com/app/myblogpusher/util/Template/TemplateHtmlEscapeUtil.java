@@ -37,8 +37,11 @@ public final class TemplateHtmlEscapeUtil {
 		}
 
 		return escapeHtml(value)
-				.replace("\r\n", "<br>")
-				.replace("\n", "<br>")
-				.replace("\r", "<br>");
+		        .replace("\\r\\n", "<br>")
+		        .replace("\\n", "<br>")
+		        .replace("\\r", "<br>")
+		        .replace("\r\n", "<br>")
+		        .replace("\n", "<br>")
+		        .replace("\r", "<br>");
 	}
 }

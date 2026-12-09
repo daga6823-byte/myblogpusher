@@ -73,6 +73,10 @@ public class TemplateCssBuilder {
 		appendRowCss(css, rows, columns, expandableColumns);
 		appendEachCellCss(css, cells, articleCellMap, articleSpecific);
 
+		if (articleSpecific) {
+		    appendArticleAdjacentTextCss(css, cells, articleCellMap);
+		}
+
 		return css.toString();
 	}
 
@@ -259,6 +263,62 @@ public class TemplateCssBuilder {
 
 			appendCellImageCss(css, cell);
 		}
+	}
+	
+	/**
+	 * 記事表示時、変数セルと直後の文字セルを連続して表示する。
+	 */
+	private void appendArticleAdjacentTextCss(
+	        StringBuilder css,
+	        List<TemplateCellEntity> cells,
+	        Map<Long, ArticleTemplateCellEntity> articleCellMap) {
+
+	    for (TemplateCellEntity variableCell : cells) {
+
+	        if (!"VARIABLE".equals(variableCell.getCellType())) {
+	            continue;
+	        }
+
+	        ArticleTemplateCellEntity articleCell =
+	                articleCellMap.get(variableCell.getCellId());
+
+	        if (articleCell == null
+	                || articleCell.getVariableValue() == null
+	                || articleCell.getVariableValue().isBlank()) {
+	            continue;
+	        }
+
+	        int nextColumn = variableCell.getColumnNumber()
+	                + (variableCell.getColumnSpan() != null
+	                        ? variableCell.getColumnSpan()
+	                        : 1);
+
+	        for (TemplateCellEntity nextCell : cells) {
+
+	            if (!"TEXT".equals(nextCell.getCellType())
+	                    || !variableCell.getRowNumber().equals(nextCell.getRowNumber())
+	                    || nextCell.getColumnNumber() != nextColumn) {
+	                continue;
+	            }
+
+	            // 変数セルの右余白をなくす
+	            css.append(".template-grid .template-cell[data-cell-id=\"")
+	                    .append(variableCell.getCellId())
+	                    .append("\"] {");
+	            css.append("padding-right:0;");
+	            css.append("}\n");
+
+	            // 直後の文字セルの左余白をなくす
+	            css.append(".template-grid .template-cell[data-cell-id=\"")
+	                    .append(nextCell.getCellId())
+	                    .append("\"] {");
+	            css.append("padding-left:0;");
+	            css.append("white-space:nowrap;");
+	            css.append("}\n");
+
+	            break;
+	        }
+	    }
 	}
 
 	/**
