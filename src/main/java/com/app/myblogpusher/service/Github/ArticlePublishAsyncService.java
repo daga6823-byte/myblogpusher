@@ -60,11 +60,12 @@ public class ArticlePublishAsyncService {
 
 			gitHubPushService.pushArticle(
 					repository,
-					cipherKey,
-					article,
-					null,
-					newArticle,
-					slug);
+			        cipherKey,
+			        article,
+			        null,
+			        newArticle,
+			        slug,
+			        null);
 
 			// GitHubへの投稿完了後にWorkを削除する
 			articleWorkService.delete(

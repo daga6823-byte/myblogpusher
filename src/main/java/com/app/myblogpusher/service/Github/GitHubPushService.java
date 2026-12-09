@@ -42,7 +42,8 @@ public class GitHubPushService {
 			ArticleEntity article,
 			ArticleEntity existingArticle,
 			boolean newArticle,
-			String slug)
+			String slug,
+			Long workId)
 			throws IOException, GitAPIException {
 
 		try (GitWorkspace workspace = gitWorkspaceService.open(
@@ -72,25 +73,26 @@ public class GitHubPushService {
 
 			// 既存記事のカテゴリー変更やslug変更があれば、記事ファイルを移動する。
 			if (existingArticle != null
-			        && existingArticle.getHugoPath() != null
-			        && !existingArticle.getHugoPath().equals(newHugoPath)) {
+					&& existingArticle.getHugoPath() != null
+					&& !existingArticle.getHugoPath().equals(newHugoPath)) {
 
-			    System.out.println("=== Hugoパス変更検出 ===");
-			    System.out.println("旧パス: " + existingArticle.getHugoPath());
-			    System.out.println("新パス: " + newHugoPath);
+				System.out.println("=== Hugoパス変更検出 ===");
+				System.out.println("旧パス: " + existingArticle.getHugoPath());
+				System.out.println("新パス: " + newHugoPath);
 
-			    hugoArticleService.moveArticle(
-			            git,
-			            repoPath,
-			            existingArticle.getHugoPath(),
-			            newHugoPath);
+				hugoArticleService.moveArticle(
+						git,
+						repoPath,
+						existingArticle.getHugoPath(),
+						newHugoPath);
 			}
 
 			hugoArticleService.createArticle(
-					git,
-					repoPath,
-					article,
-					slug);
+			        git,
+			        repoPath,
+			        article,
+			        slug,
+			        workId);
 
 			String commitMessage = newArticle
 					? "Add article: "

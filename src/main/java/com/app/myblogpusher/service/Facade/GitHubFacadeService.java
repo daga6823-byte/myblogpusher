@@ -45,21 +45,22 @@ public class GitHubFacadeService {
 	 * 記事をMarkdownファイルとしてGitHubへプッシュ
 	 */
 	public String pushArticle(
-			UserRepositoryEntity repoEntity,
-			String cipherKey,
-			ArticleEntity article,
-			ArticleEntity existingArticle,
-			boolean newArticle,
-			String slug)
-			throws IOException, GitAPIException {
+	        UserRepositoryEntity repo,
+	        String cipherKey,
+	        ArticleEntity article,
+	        ArticleEntity existingArticle,
+	        boolean newArticle,
+	        String slug,
+	        Long workId) throws Exception {
 
 		return gitHubPushService.pushArticle(
-				repoEntity,
-				cipherKey,
-				article,
-				existingArticle,
-				newArticle,
-				slug);
+		        repo,
+		        cipherKey,
+		        article,
+		        existingArticle,
+		        newArticle,
+		        slug,
+		        workId);
 	}
 
 	/**

@@ -253,10 +253,20 @@ public class TemplateCssBuilder {
 			            && articleCell.getVariableValue() != null
 			            && !articleCell.getVariableValue().isBlank()) {
 
-			        css.append("min-width:max-content;");
-			        css.append("white-space:nowrap;");
-			        css.append("overflow:visible;");
-			        css.append("overflow-wrap:normal;");
+			    	css.append("min-width:max-content;");
+
+			    	String variableValue = articleCell.getVariableValue();
+
+			    	if (variableValue.contains("\n") || variableValue.contains("\r")) {
+			    	    // 変数値に改行がある場合は改行を反映する。
+			    	    css.append("white-space:pre-line;");
+			    	} else {
+			    	    // 通常の1行表示は従来どおり。
+			    	    css.append("white-space:nowrap;");
+			    	}
+
+			    	css.append("overflow:visible;");
+			    	css.append("overflow-wrap:normal;");
 			    }
 			}
 			css.append("}\n");

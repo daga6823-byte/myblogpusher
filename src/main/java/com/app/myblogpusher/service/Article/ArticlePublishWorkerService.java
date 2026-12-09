@@ -6,6 +6,7 @@
  * 投稿失敗時は記事をエラー状態に更新する。
  */
 package com.app.myblogpusher.service.Article;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -30,7 +31,7 @@ public class ArticlePublishWorkerService {
 
 	@Autowired
 	private GitHubActionsService gitHubActionsService;
-	
+
 	@Autowired
 	private ApplicationErrorLogService applicationErrorLogService;
 
@@ -46,11 +47,11 @@ public class ArticlePublishWorkerService {
 			String thumbnailUrl) {
 
 		try {
-			
+
 			System.err.println(
-			        "### ArticlePublishWorkerService.publish START ### workId="
-			                + work.getWorkId());
-			
+					"### ArticlePublishWorkerService.publish START ### workId="
+							+ work.getWorkId());
+
 			// 投稿処理中(status=1)のWorkだけを投稿する。
 			// 非同期処理開始後にstatusが変更された場合の誤投稿を防ぐ。
 			if (work.getStatus() == null || work.getStatus() != 1) {
@@ -59,13 +60,13 @@ public class ArticlePublishWorkerService {
 
 			// GitHub APIで投稿可能か確認する。
 			if (!gitHubFacadeService.canPublish(repo, cipherKey)) {
-			    articleWorkService.updatePublishError(
-			            work.getWorkId(),
-			            "GITHUB_PERMISSION_CHECK_FAILED",
-			            "GitHub APIで投稿権限を確認できませんでした。",
-			            "GitHub APIへの投稿権限確認に失敗しました。",
-			            work.getUserId());
-			    return;
+				articleWorkService.updatePublishError(
+						work.getWorkId(),
+						"GITHUB_PERMISSION_CHECK_FAILED",
+						"GitHub APIで投稿権限を確認できませんでした。",
+						"GitHub APIへの投稿権限確認に失敗しました。",
+						work.getUserId());
+				return;
 			}
 
 			// ArticleWorkのカテゴリー経路を取得する。
@@ -97,24 +98,29 @@ public class ArticlePublishWorkerService {
 			// GitHub投稿を実行する。
 			// 投稿成功前にArticleテーブルへ保存しない。
 			String commitSha = gitHubFacadeService.pushArticle(
-					repo, cipherKey, article, existingArticle,
-					existingArticle == null, work.getSlug());
+			        repo,
+			        cipherKey,
+			        article,
+			        existingArticle,
+			        existingArticle == null,
+			        work.getSlug(),
+			        work.getWorkId());
 
 			gitHubActionsService.waitForDeployment(
 					repo, cipherKey, commitSha);
 
 			articleService.completePublish(
 					work, work.getSlug(), thumbnailUrl);
-			
+
 			System.err.println(
-			        "[PUBLISH_DEBUG] workId=" + work.getWorkId()
-			        + " step=complete_publish_returned");
+					"[PUBLISH_DEBUG] workId=" + work.getWorkId()
+							+ " step=complete_publish_returned");
 
 		} catch (Exception e) {
-			
+
 			System.err.println(
-			        "### ArticlePublishWorkerService.publish CATCH ### workId="
-			                + work.getWorkId());
+					"### ArticlePublishWorkerService.publish CATCH ### workId="
+							+ work.getWorkId());
 
 			applicationErrorLogService.recordAsync(
 					e,
@@ -122,18 +128,18 @@ public class ArticlePublishWorkerService {
 					"ArticlePublishWorkerService.publish");
 
 			String errorMessage = e.getClass().getSimpleName()
-			        + ": " + e.getMessage();
+					+ ": " + e.getMessage();
 
 			java.io.StringWriter stringWriter = new java.io.StringWriter();
 
 			e.printStackTrace(new java.io.PrintWriter(stringWriter));
 
 			articleWorkService.updatePublishError(
-			        work.getWorkId(),
-			        e.getClass().getSimpleName(),
-			        errorMessage,
-			        stringWriter.toString(),
-			        work.getUserId());
+					work.getWorkId(),
+					e.getClass().getSimpleName(),
+					errorMessage,
+					stringWriter.toString(),
+					work.getUserId());
 		}
 	}
 

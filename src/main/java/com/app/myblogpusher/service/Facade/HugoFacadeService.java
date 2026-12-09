@@ -28,7 +28,7 @@ import com.app.myblogpusher.service.Hugo.HugoArticlePathService;
 import com.app.myblogpusher.service.Hugo.HugoCategoryIndexService;
 import com.app.myblogpusher.service.Hugo.HugoTemplateApplyService;
 import com.app.myblogpusher.service.Hugo.HugoTemplateCssWriter;
-import com.app.myblogpusher.service.Hugo.HugoTemplateApplyService.TemplateApplyResult;
+import com.app.myblogpusher.util.HugoFrontMatterUtil;
 
 import lombok.RequiredArgsConstructor;
 
@@ -47,11 +47,12 @@ public class HugoFacadeService {
 	private final HugoArticlePathService hugoArticlePathService;
 
 	public void createArticle(
-			Git git,
-			String repoPath,
-			ArticleEntity article,
-			String slug)
-			throws IOException, GitAPIException {
+	        Git git,
+	        String repoPath,
+	        ArticleEntity article,
+	        String slug,
+	        Long workId)
+	        throws IOException, GitAPIException {
 
 		String categoryPath = article.getHugoPath();
 
@@ -75,12 +76,26 @@ public class HugoFacadeService {
 
 		if (article.getTemplateId() != null) {
 
-			HugoTemplateApplyService.TemplateApplyResult result = hugoTemplateApplyService.apply(
-					article,
-					content);
+			HugoTemplateApplyService.TemplateApplyResult result =
+			        hugoTemplateApplyService.apply(
+			                article,
+			                content,
+			                workId);
 
 			content = result.content();
 			rendered = result.rendered();
+		}
+
+		if (rendered != null) {
+			String cssPath = hugoTemplateCssWriter.save(
+					git,
+					repoPath,
+					contentPath,
+					rendered);
+
+			content = HugoFrontMatterUtil.appendTemplateCss(
+					content,
+					cssPath);
 		}
 
 		Files.write(
@@ -88,10 +103,6 @@ public class HugoFacadeService {
 				content.getBytes(StandardCharsets.UTF_8));
 
 		git.add().addFilepattern("content").call();
-
-		if (rendered != null) {
-			hugoTemplateCssWriter.save(git, repoPath, rendered);
-		}
 	}
 
 	/**

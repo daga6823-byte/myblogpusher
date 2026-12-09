@@ -13,48 +13,59 @@ public final class HugoFrontMatterUtil {
 	/**
 	 * テンプレートCSSの参照先をFront Matterへ設定する
 	 */
-	public static String appendTemplateCss(
-			String content,
-			String cssFileName) {
+
+	public static String appendTemplateCss(String content, String cssPath) {
 
 		if (content == null || content.isBlank()) {
-			throw new IllegalStateException(
-					"記事本文が空のためFront Matterを更新できません。");
+			throw new IllegalArgumentException("記事本文がありません。");
 		}
 
-		String cssPath = "/css/templates/" + cssFileName;
-
-		// TOML形式のFront Matterを取得
-		if (!content.startsWith("+++\n")) {
-			throw new IllegalStateException(
-					"TOML形式のFront Matterが見つかりません。");
+		if (cssPath == null || cssPath.isBlank()) {
+			throw new IllegalArgumentException("CSSパスが指定されていません。");
 		}
 
-		int endIndex = content.indexOf("\n+++", 4);
+		String normalizedCssPath = cssPath.replace('\\', '/');
 
-		if (endIndex == -1) {
-			throw new IllegalStateException(
-					"Front Matterの終了位置が見つかりません。");
+		// static/css/ からの相対パスをURLに変換する。
+		if (normalizedCssPath.startsWith("static/")) {
+			normalizedCssPath = normalizedCssPath.substring("static".length());
+		} else if (!normalizedCssPath.startsWith("/")) {
+			normalizedCssPath = "/" + normalizedCssPath;
 		}
 
-		String frontMatterBody = content.substring(4, endIndex);
+		if (!normalizedCssPath.startsWith("/css/")) {
+			throw new IllegalArgumentException(
+					"記事専用CSSのパスが不正です: " + cssPath);
+		}
 
-		// 既存のtemplateCssを削除
-		frontMatterBody = frontMatterBody.replaceAll(
-				"(?m)^templateCss\\s*=.*(?:\\R|$)",
-				"");
+		String cssLine = "templateCss = \"" + normalizedCssPath + "\"";
 
-		frontMatterBody = frontMatterBody.stripTrailing();
+		// TOML Front Matterの開始位置を確認する。
+		if (!content.startsWith("+++\n")
+				&& !content.startsWith("+++\r\n")) {
+			throw new IllegalArgumentException(
+					"TOML Front Matterが見つかりません。");
+		}
 
-		// CSS参照先を追加
-		String updatedFrontMatter = "+++\n"
-				+ frontMatterBody
-				+ "\ntemplateCss = \""
-				+ cssPath
-				+ "\"\n"
-				+ "+++";
+		int closingIndex = content.indexOf("\n+++", 4);
 
-		return updatedFrontMatter
-				+ content.substring(endIndex + 4);
+		if (closingIndex < 0) {
+			throw new IllegalArgumentException(
+					"TOML Front Matterの終了位置が見つかりません。");
+		}
+
+		String frontMatter = content.substring(0, closingIndex);
+		String body = content.substring(closingIndex);
+
+		// 既存のtemplateCss設定を除去する。
+		frontMatter = frontMatter.replaceAll(
+				"(?m)^templateCss\\s*=\\s*.*(?:\\r?\\n|$)", "");
+
+		// Front Matter末尾へ新しい設定を追加する。
+		frontMatter = frontMatter.stripTrailing()
+				+ "\n"
+				+ cssLine;
+
+		return frontMatter + body;
 	}
 }

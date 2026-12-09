@@ -47,8 +47,9 @@ public class HugoTemplateApplyService {
 	 * 記事本文へテンプレートを反映する。
 	 */
 	public TemplateApplyResult apply(
-			ArticleEntity article,
-			String content) {
+	        ArticleEntity article,
+	        String content,
+	        Long workId) {
 
 		Long templateId = article.getTemplateId();
 
