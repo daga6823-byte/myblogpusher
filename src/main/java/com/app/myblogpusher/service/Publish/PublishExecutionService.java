@@ -54,6 +54,7 @@ public class PublishExecutionService {
 			Long workId,
 			String slug,
 			String thumbnailUrl,
+			boolean showImageInArticle,
 			Long userId,
 			String cipherKey) {
 
@@ -71,12 +72,12 @@ public class PublishExecutionService {
 		boolean started = articleWorkService.startPublishing(workId, userId);
 
 		System.err.println(
-		        "[PublishExecutionService] startPublishing"
-		        + " workId=" + workId
-		        + " result=" + started);
+				"[PublishExecutionService] startPublishing"
+						+ " workId=" + workId
+						+ " result=" + started);
 
 		if (!started) {
-		    return true;
+			return true;
 		}
 
 		// 投稿対象のWorkを取得する。
@@ -98,7 +99,8 @@ public class PublishExecutionService {
 								cipherKey,
 								userId,
 								workId,
-								thumbnailUrl);
+								thumbnailUrl,
+								showImageInArticle);
 					}
 				});
 

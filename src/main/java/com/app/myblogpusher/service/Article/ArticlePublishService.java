@@ -39,7 +39,8 @@ public class ArticlePublishService {
 			String cipherKey,
 			Long userId,
 			Long workId,
-			String thumbnailUrl) {
+			String thumbnailUrl,
+			boolean showImageInArticle) {
 
 		System.out.println(
 				"[ArticlePublishService] 非同期投稿開始"
@@ -58,7 +59,11 @@ public class ArticlePublishService {
 			}
 
 			articlePublishWorkerService.publish(
-					repo, cipherKey, work, thumbnailUrl);
+					repo,
+					cipherKey,
+					work,
+					thumbnailUrl,
+					showImageInArticle);
 
 		} catch (Exception e) {
 			applicationErrorLogService.recordAsync(

@@ -34,7 +34,7 @@ public class ArticleService {
 
 	@Autowired
 	private ArticleTemplateService articleTemplateService;
-	
+
 	@Autowired
 	private ApplicationErrorLogService applicationErrorLogService;
 
@@ -50,118 +50,118 @@ public class ArticleService {
 	 * 投稿対象カテゴリーのArticleを更新する。
 	 */
 	@Transactional
-public ArticleEntity completePublish(
-        ArticleWorkEntity work,
-        String slug,
-        String thumbnailUrl,
-        String cssPath) {
+	public ArticleEntity completePublish(
+			ArticleWorkEntity work,
+			String slug,
+			String thumbnailUrl,
+			String cssPath) {
 
-    // 投稿処理中(status=1)の記事だけDB更新を許可する。
-    // status=0はまだ投稿処理に入っておらず、
-    // status=2は投稿エラー中のため、ここでは処理しない。
-    // ログインユーザー本人の記事に限定して取得する。
-    ArticleWorkEntity currentWork = articleWorkService.findById(
-            work.getWorkId(),
-            work.getUserId());
+		// 投稿処理中(status=1)の記事だけDB更新を許可する。
+		// status=0はまだ投稿処理に入っておらず、
+		// status=2は投稿エラー中のため、ここでは処理しない。
+		// ログインユーザー本人の記事に限定して取得する。
+		ArticleWorkEntity currentWork = articleWorkService.findById(
+				work.getWorkId(),
+				work.getUserId());
 
-    if (currentWork.getStatus() == null
-            || currentWork.getStatus() != 1) {
+		if (currentWork.getStatus() == null
+				|| currentWork.getStatus() != 1) {
 
-        throw new IllegalStateException(
-                "投稿中ではないArticleWorkです。workId="
-                        + currentWork.getWorkId()
-                        + ", status="
-                        + currentWork.getStatus());
-    }
+			throw new IllegalStateException(
+					"投稿中ではないArticleWorkです。workId="
+							+ currentWork.getWorkId()
+							+ ", status="
+							+ currentWork.getStatus());
+		}
 
-    // ArticleWork.articleIdがある場合は、元の記事を直接特定する。
-    // カテゴリーやslugを変更していても、元の記事を更新できる。
-    ArticleEntity targetArticle = null;
+		// ArticleWork.articleIdがある場合は、元の記事を直接特定する。
+		// カテゴリーやslugを変更していても、元の記事を更新できる。
+		ArticleEntity targetArticle = null;
 
-    if (currentWork.getArticleId() != null) {
-        targetArticle = articleRepository.findById(
-                currentWork.getArticleId())
-                .orElseThrow(() -> new IllegalStateException(
-                        "更新対象のArticleが存在しません。articleId="
-                                + currentWork.getArticleId()));
+		if (currentWork.getArticleId() != null) {
+			targetArticle = articleRepository.findById(
+					currentWork.getArticleId())
+					.orElseThrow(() -> new IllegalStateException(
+							"更新対象のArticleが存在しません。articleId="
+									+ currentWork.getArticleId()));
 
-        // 別ユーザーの記事を更新しないよう所有者を確認する。
-        if (!currentWork.getUserId().equals(targetArticle.getUserId())) {
-            throw new IllegalStateException(
-                    "Articleの所有者が一致しません。articleId="
-                            + targetArticle.getArticleId());
-        }
-    }
+			// 別ユーザーの記事を更新しないよう所有者を確認する。
+			if (!currentWork.getUserId().equals(targetArticle.getUserId())) {
+				throw new IllegalStateException(
+						"Articleの所有者が一致しません。articleId="
+								+ targetArticle.getArticleId());
+			}
+		}
 
-    // 対象カテゴリーの記事が存在しない場合は新規作成する。
-    if (targetArticle == null) {
-        targetArticle = createFromWork(
-                currentWork,
-                slug,
-                thumbnailUrl);
-    } else {
-        targetArticle = updateFromWork(
-                targetArticle,
-                currentWork,
-                slug,
-                thumbnailUrl);
-    }
+		// 対象カテゴリーの記事が存在しない場合は新規作成する。
+		if (targetArticle == null) {
+			targetArticle = createFromWork(
+					currentWork,
+					slug,
+					thumbnailUrl);
+		} else {
+			targetArticle = updateFromWork(
+					targetArticle,
+					currentWork,
+					slug,
+					thumbnailUrl);
+		}
 
-    targetArticle.setStatus(ArticleStatus.PUBLISHED);
-    targetArticle = articleRepository.save(targetArticle);
+		targetArticle.setStatus(ArticleStatus.PUBLISHED);
+		targetArticle = articleRepository.save(targetArticle);
 
-    // 記事用テンプレート全体設定を公開済みArticleへ引き継ぐ。
-    try {
-        articleTemplateService.transferWorkTemplateToArticle(
-                currentWork.getUserId(),
-                currentWork.getWorkId(),
-                targetArticle.getArticleId());
-    } catch (Exception e) {
-        applicationErrorLogService.recordAsync(
-                new IllegalStateException(
-                        "記事テンプレート全体設定の移行失敗"
-                                + " userId=" + currentWork.getUserId()
-                                + ", workId=" + currentWork.getWorkId()
-                                + ", articleId=" + targetArticle.getArticleId(),
-                        e),
-                currentWork.getUserId(),
-                "ArticleService.completePublish.transferWorkTemplateToArticle");
-        throw e;
-    }
+		// 記事用テンプレート全体設定を公開済みArticleへ引き継ぐ。
+		try {
+			articleTemplateService.transferWorkTemplateToArticle(
+					currentWork.getUserId(),
+					currentWork.getWorkId(),
+					targetArticle.getArticleId());
+		} catch (Exception e) {
+			applicationErrorLogService.recordAsync(
+					new IllegalStateException(
+							"記事テンプレート全体設定の移行失敗"
+									+ " userId=" + currentWork.getUserId()
+									+ ", workId=" + currentWork.getWorkId()
+									+ ", articleId=" + targetArticle.getArticleId(),
+							e),
+					currentWork.getUserId(),
+					"ArticleService.completePublish.transferWorkTemplateToArticle");
+			throw e;
+		}
 
-    try {
-        articleTemplateCellService.transferWorkCellsToArticle(
-                currentWork.getUserId(),
-                currentWork.getWorkId(),
-                targetArticle.getArticleId());
-    } catch (Exception e) {
-        applicationErrorLogService.recordAsync(
-                new IllegalStateException(
-                        "記事テンプレートセル情報の移行失敗"
-                                + " userId=" + currentWork.getUserId()
-                                + ", workId=" + currentWork.getWorkId()
-                                + ", articleId=" + targetArticle.getArticleId(),
-                        e),
-                currentWork.getUserId(),
-                "ArticleService.completePublish.transferWorkCellsToArticle");
-        throw e;
-    }
+		try {
+			articleTemplateCellService.transferWorkCellsToArticle(
+					currentWork.getUserId(),
+					currentWork.getWorkId(),
+					targetArticle.getArticleId());
+		} catch (Exception e) {
+			applicationErrorLogService.recordAsync(
+					new IllegalStateException(
+							"記事テンプレートセル情報の移行失敗"
+									+ " userId=" + currentWork.getUserId()
+									+ ", workId=" + currentWork.getWorkId()
+									+ ", articleId=" + targetArticle.getArticleId(),
+							e),
+					currentWork.getUserId(),
+					"ArticleService.completePublish.transferWorkCellsToArticle");
+			throw e;
+		}
 
-    if (cssPath != null) {
-        articleTemplateCssService.save(
-                currentWork.getUserId(),
-                targetArticle.getArticleId(),
-                targetArticle.getTemplateId(),
-                cssPath);
-    }
+		if (cssPath != null) {
+			articleTemplateCssService.save(
+					currentWork.getUserId(),
+					targetArticle.getArticleId(),
+					targetArticle.getTemplateId(),
+					cssPath);
+		}
 
-    // テンプレート情報の引き継ぎが成功した場合のみWorkを削除する。
-    articleWorkService.delete(
-            currentWork.getWorkId(),
-            currentWork.getUserId());
+		// テンプレート情報の引き継ぎが成功した場合のみWorkを削除する。
+		articleWorkService.delete(
+				currentWork.getWorkId(),
+				currentWork.getUserId());
 
-    return targetArticle;
-}
+		return targetArticle;
+	}
 
 	public ArticleEntity createFromWork(
 			ArticleWorkEntity work,

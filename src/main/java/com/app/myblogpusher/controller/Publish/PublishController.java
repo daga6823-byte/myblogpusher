@@ -134,39 +134,41 @@ public class PublishController {
 	 *
 	 * 投稿確定後の処理はPublishExecutionServiceへ委譲する。
 	 */
-	@PostMapping("/publish/execute")
-	public String executePublish(
-			@RequestParam(required = false) Long workId,
-			@RequestParam String title,
-			@RequestParam String content,
-			@RequestParam String slug,
-			@RequestParam(required = false) String thumbnailUrl,
-			HttpSession session,
-			Model model) {
+	    @PostMapping("/publish/execute")
+    public String executePublish(
+            @RequestParam(required = false) Long workId,
+            @RequestParam String title,
+            @RequestParam String content,
+            @RequestParam String slug,
+            @RequestParam(required = false) String thumbnailUrl,
+            @RequestParam(defaultValue = "false") boolean showImageInArticle,
+            HttpSession session,
+            Model model) {
 
-		// ログイン状態を確認する。
-		UserMaster loginUser = LoginUserUtil.getLoginUser(session);
+        // ログイン状態を確認する。
+        UserMaster loginUser = LoginUserUtil.getLoginUser(session);
 
-		if (loginUser == null) {
-			return "redirect:/login";
-		}
+        if (loginUser == null) {
+            return "redirect:/login";
+        }
 
-		// 投稿確定後の処理をサービスへ委譲する。
-		boolean started = publishExecutionService.executePublish(
-				workId,
-				slug,
-				thumbnailUrl,
-				loginUser.getUserId(),
-				loginUser.getCipherKey());
+        // 投稿確定後の処理をサービスへ委譲する。
+        boolean started = publishExecutionService.executePublish(
+                workId,
+                slug,
+                thumbnailUrl,
+                showImageInArticle,
+                loginUser.getUserId(),
+                loginUser.getCipherKey());
 
-		// 投稿先リポジトリが未設定の場合はエラー画面を表示する。
-		if (!started) {
-			model.addAttribute("error", "リポジトリが設定されていません");
-			return "error";
-		}
+        // 投稿先リポジトリが未設定の場合はエラー画面を表示する。
+        if (!started) {
+            model.addAttribute("error", "リポジトリが設定されていません");
+            return "error";
+        }
 
-		return "redirect:/home";
-	}
+        return "redirect:/home";
+    }
 
 	/**
 	 * 記事の投稿完了を待機する画面を表示する。

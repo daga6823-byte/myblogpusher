@@ -22,17 +22,27 @@
 		<div class="preview-section">
 			<h2 th:text="${form.articleTitle}"></h2>
 
-			<div class="thumbnail-section">
-				<h3>サムネイル</h3>
+			            <div class="thumbnail-section">
+                <h3>サムネイル</h3>
 
-				<img id="thumbnailPreview" th:src="${form.thumbnailUrl}" alt="サムネイル" th:style="${form.thumbnailUrl == null
+                <img id="thumbnailPreview" th:src="${form.thumbnailUrl}" alt="サムネイル" th:style="${form.thumbnailUrl == null
         ? 'display:none; max-width:300px; max-height:200px;'
         : 'max-width:300px; max-height:200px;'}">
 
-				<button type="button" id="thumbnailSelectButton">
-					サムネイルを選択
-				</button>
-			</div>
+                <button type="button" id="thumbnailSelectButton">
+                    サムネイルを選択
+                </button>
+
+                <label>
+                    <input type="checkbox"
+                        id="showImageInArticle"
+                        name="showImageInArticle"
+                        value="true"
+                        form="publishForm"
+                        th:checked="${form.showImageInArticle}">
+                    記事ページにもサムネイルを表示する
+                </label>
+            </div>
 
 			<p class="repo-info">
 				リポジトリ：<span th:text="${form.repoOwner}"></span> / <span th:text="${form.repoName}"></span>

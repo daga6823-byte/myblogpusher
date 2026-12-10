@@ -13,6 +13,7 @@ import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.transport.CredentialsProvider;
 import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider;
+
 public final class GitWorkspace implements AutoCloseable {
 
 	private final Git git;
@@ -22,15 +23,15 @@ public final class GitWorkspace implements AutoCloseable {
 	private boolean closed;
 
 	public GitWorkspace(
-	        Git git,
-	        String repoPath,
-	        String accessToken,
-	        Lock lock) {
+			Git git,
+			String repoPath,
+			String accessToken,
+			Lock lock) {
 
-	    this.git = git;
-	    this.repoPath = repoPath;
-	    this.accessToken = accessToken;
-	    this.lock = lock;
+		this.git = git;
+		this.repoPath = repoPath;
+		this.accessToken = accessToken;
+		this.lock = lock;
 	}
 
 	public Git getGit() {
@@ -51,11 +52,11 @@ public final class GitWorkspace implements AutoCloseable {
 	 * 認証情報付きでリモートへpushする
 	 */
 	public void push() throws GitAPIException {
-	    git.push()
-	            .setCredentialsProvider(credentials())
-	            .setRemote("origin")
-	            .add("refs/heads/main:refs/heads/main")
-	            .call();
+		git.push()
+				.setCredentialsProvider(credentials())
+				.setRemote("origin")
+				.add("refs/heads/main:refs/heads/main")
+				.call();
 	}
 
 	/**
@@ -64,16 +65,16 @@ public final class GitWorkspace implements AutoCloseable {
 	@Override
 	public void close() {
 
-	    if (closed) {
-	        return;
-	    }
+		if (closed) {
+			return;
+		}
 
-	    closed = true;
+		closed = true;
 
-	    try {
-	        git.close();
-	    } finally {
-	        lock.unlock();
-	    }
+		try {
+			git.close();
+		} finally {
+			lock.unlock();
+		}
 	}
 }

@@ -13,26 +13,26 @@ import com.app.myblogpusher.repository.UserMasterRepository;
 @Component
 public class PasswordMigrationRunner implements CommandLineRunner {
 
-    @Autowired
-    private UserMasterRepository userMasterRepository;
+	@Autowired
+	private UserMasterRepository userMasterRepository;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+	@Autowired
+	private PasswordEncoder passwordEncoder;
 
-    @Override
-    public void run(String... args) {
-        List<UserMaster> users = userMasterRepository.findAll();
+	@Override
+	public void run(String... args) {
+		List<UserMaster> users = userMasterRepository.findAll();
 
-        for (UserMaster user : users) {
-            String pw = user.getPassword();
-            if (pw != null && !isAlreadyHashed(pw)) {
-                user.setPassword(passwordEncoder.encode(pw));
-                userMasterRepository.save(user);
-            }
-        }
-    }
+		for (UserMaster user : users) {
+			String pw = user.getPassword();
+			if (pw != null && !isAlreadyHashed(pw)) {
+				user.setPassword(passwordEncoder.encode(pw));
+				userMasterRepository.save(user);
+			}
+		}
+	}
 
-    private boolean isAlreadyHashed(String pw) {
-        return pw.startsWith("$2a$") || pw.startsWith("$2b$") || pw.startsWith("$2y$");
-    }
+	private boolean isAlreadyHashed(String pw) {
+		return pw.startsWith("$2a$") || pw.startsWith("$2b$") || pw.startsWith("$2y$");
+	}
 }
