@@ -203,10 +203,10 @@ public class ArticleTemplateCellService {
 	/**
 	 * 公開時に編集用セル情報を記事側へ引き継ぐ
 	 *
-	 * 既存記事のセル情報を置き換えたうえで、
-	 * work_idからarticle_idへ所有先を変更する。
+	 * 記事側に同じセルIDが存在する場合は既存レコードを更新し、
+	 * 存在しない場合は記事側に新規作成する。
 	 *
-	 * 背景画像IDも各セルレコードに保持したまま引き継ぐ。
+	 * 引き継ぎ完了後、work側のセル情報を削除する。
 	 */
 	@Transactional
 	public void transferWorkCellsToArticle(
@@ -219,24 +219,54 @@ public class ArticleTemplateCellService {
 					"ユーザーID・作業ID・記事IDは必須です。");
 		}
 
-		List<ArticleTemplateCellEntity> cells = articleTemplateCellRepository
+		List<ArticleTemplateCellEntity> workCells = articleTemplateCellRepository
 				.findByUserIdAndWorkIdOrderByIdAsc(userId, workId);
-
-		// 既存記事の古いセル情報を削除する。
-		articleTemplateCellRepository
-				.deleteByUserIdAndArticleId(userId, articleId);
 
 		LocalDateTime now = LocalDateTime.now();
 
-		for (ArticleTemplateCellEntity cell : cells) {
-			cell.setWorkId(null);
-			cell.setArticleId(articleId);
-			cell.setUpdateDate(now);
+		List<ArticleTemplateCellEntity> articleCells = new java.util.ArrayList<>();
+
+		for (ArticleTemplateCellEntity workCell : workCells) {
+
+			// 記事側に同じセルIDがあれば既存レコードを取得する。
+			ArticleTemplateCellEntity articleCell = articleTemplateCellRepository
+					.findByUserIdAndArticleIdAndCellId(
+							userId,
+							articleId,
+							workCell.getCellId())
+					.orElseGet(ArticleTemplateCellEntity::new);
+
+			boolean isNew = articleCell.getId() == null;
+
+			articleCell.setUserId(userId);
+			articleCell.setWorkId(null);
+			articleCell.setArticleId(articleId);
+			articleCell.setTemplateId(workCell.getTemplateId());
+			articleCell.setCellId(workCell.getCellId());
+
+			// work側の最新設定を反映する。
+			articleCell.setVariableValue(workCell.getVariableValue());
+			articleCell.setImageAssetId(workCell.getImageAssetId());
+
+			if (isNew) {
+				articleCell.setCreateDate(
+						workCell.getCreateDate() != null
+								? workCell.getCreateDate()
+								: now);
+			}
+
+			articleCell.setUpdateDate(now);
+
+			articleCells.add(articleCell);
 		}
 
-		// work_idを解除し、article_idへ引き継ぐ。
-		if (!cells.isEmpty()) {
-			articleTemplateCellRepository.saveAll(cells);
+		// work側のレコードを整理する。
+		articleTemplateCellRepository
+				.deleteByUserIdAndWorkId(userId, workId);
+
+		// 記事側の既存レコードを更新し、新しいセルは追加する。
+		if (!articleCells.isEmpty()) {
+			articleTemplateCellRepository.saveAll(articleCells);
 		}
 	}
 

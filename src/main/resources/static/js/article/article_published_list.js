@@ -8,7 +8,7 @@ function initializePublishedArticleList() {
 
 	window.initializeArticleList({
 		categoryDataKey: 'category',
-		dateSuffix: 'Z'
+		dateSuffix: '+09:00'
 	});
 
 }
