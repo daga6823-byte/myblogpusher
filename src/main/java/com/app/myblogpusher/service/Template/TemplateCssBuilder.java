@@ -323,7 +323,6 @@ public class TemplateCssBuilder {
 	                    .append(nextCell.getCellId())
 	                    .append("\"] {");
 	            css.append("padding-left:0;");
-	            css.append("white-space:nowrap;");
 	            css.append("}\n");
 
 	            break;

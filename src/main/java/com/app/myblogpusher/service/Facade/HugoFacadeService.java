@@ -23,6 +23,7 @@ import org.eclipse.jgit.api.errors.GitAPIException;
 import org.springframework.stereotype.Service;
 
 import com.app.myblogpusher.entity.Article.ArticleEntity;
+import com.app.myblogpusher.service.Article.ArticleTemplateCssService;
 import com.app.myblogpusher.service.Hugo.HugoArticleMoveService;
 import com.app.myblogpusher.service.Hugo.HugoArticlePathService;
 import com.app.myblogpusher.service.Hugo.HugoCategoryIndexService;
@@ -41,18 +42,20 @@ public class HugoFacadeService {
 	private final HugoTemplateApplyService hugoTemplateApplyService;
 
 	private final HugoTemplateCssWriter hugoTemplateCssWriter;
+	
+	private final ArticleTemplateCssService articleTemplateCssService;
 
 	private final HugoArticleMoveService hugoArticleMoveService;
 
 	private final HugoArticlePathService hugoArticlePathService;
 
 	public void createArticle(
-	        Git git,
-	        String repoPath,
-	        ArticleEntity article,
-	        String slug,
-	        Long workId)
-	        throws IOException, GitAPIException {
+			Git git,
+			String repoPath,
+			ArticleEntity article,
+			String slug,
+			Long workId)
+			throws IOException, GitAPIException {
 
 		String categoryPath = article.getHugoPath();
 
@@ -76,26 +79,34 @@ public class HugoFacadeService {
 
 		if (article.getTemplateId() != null) {
 
-			HugoTemplateApplyService.TemplateApplyResult result =
-			        hugoTemplateApplyService.apply(
-			                article,
-			                content,
-			                workId);
+			HugoTemplateApplyService.TemplateApplyResult result = hugoTemplateApplyService.apply(
+					article,
+					content,
+					workId);
 
 			content = result.content();
 			rendered = result.rendered();
 		}
 
 		if (rendered != null) {
-			String cssPath = hugoTemplateCssWriter.save(
-					git,
-					repoPath,
-					contentPath,
-					rendered);
+		    // 記事専用CSSをHugoリポジトリへ保存する
+		    String cssPath = hugoTemplateCssWriter.save(
+		            git,
+		            repoPath,
+		            contentPath,
+		            rendered);
 
-			content = HugoFrontMatterUtil.appendTemplateCss(
-					content,
-					cssPath);
+		    // 記事専用CSSの管理情報をDBへ登録・更新する
+		    articleTemplateCssService.save(
+		            article.getUserId(),
+		            article.getArticleId(),
+		            article.getTemplateId(),
+		            cssPath);
+
+		    // Front Matterに記事専用CSSの参照先を設定する
+		    content = HugoFrontMatterUtil.appendTemplateCss(
+		            content,
+		            cssPath);
 		}
 
 		Files.write(
