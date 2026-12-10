@@ -126,9 +126,9 @@ public class ArticleTemplateService {
 		entity.setBackgroundImageAssetId(backgroundImageAssetId);
 
 		if (backgroundColor != null) {
-		    entity.setBackgroundColor(backgroundColor);
+			entity.setBackgroundColor(backgroundColor);
 		} else if (entity.getBackgroundColor() == null) {
-		    entity.setBackgroundColor(masterTemplate.getBackgroundColor());
+			entity.setBackgroundColor(masterTemplate.getBackgroundColor());
 		}
 
 		return articleTemplateRepository.save(entity);
@@ -139,45 +139,68 @@ public class ArticleTemplateService {
 	 */
 	@Transactional
 	public void transferWorkTemplateToArticle(
-	        Long userId,
-	        Long workId,
-	        Long articleId) {
+			Long userId,
+			Long workId,
+			Long articleId) {
 
-	    if (userId == null || workId == null || articleId == null) {
-	        throw new IllegalArgumentException(
-	                "ユーザーID・下書きID・記事IDは必須です。");
-	    }
+		if (userId == null || workId == null || articleId == null) {
+			throw new IllegalArgumentException(
+					"ユーザーID・下書きID・記事IDは必須です。");
+		}
 
-	    Optional<ArticleTemplateEntity> optional = articleTemplateRepository
-	            .findByUserIdAndWorkId(userId, workId);
+		Optional<ArticleTemplateEntity> optional = articleTemplateRepository
+				.findByUserIdAndWorkId(userId, workId);
 
-	    if (optional.isEmpty()) {
-	        throw new IllegalStateException(
-	                "公開時のテンプレート設定が見つかりません。"
-	                + " userId=" + userId
-	                + ", workId=" + workId
-	                + ", articleId=" + articleId);
-	    }
+		if (optional.isEmpty()) {
+			throw new IllegalStateException(
+					"公開時のテンプレート設定が見つかりません。"
+							+ " userId=" + userId
+							+ ", workId=" + workId
+							+ ", articleId=" + articleId);
+		}
 
-	    ArticleTemplateEntity entity = optional.get();
+		ArticleTemplateEntity workEntity = optional.get();
 
-	    ArticleEntity article = articleRepository
-	            .findByUserIdAndArticleId(userId, articleId)
-	            .orElseThrow(() -> new IllegalArgumentException(
-	                    "引き継ぎ先の記事が存在しません。"));
+		ArticleEntity article = articleRepository
+				.findByUserIdAndArticleId(userId, articleId)
+				.orElseThrow(() -> new IllegalArgumentException(
+						"引き継ぎ先の記事が存在しません。"));
 
-	    article.setTemplateId(entity.getTemplateId());
-	    article.setTemplateBackgroundImageAssetId(
-	            entity.getBackgroundImageAssetId());
+		// 記事本体にも最新のテンプレート設定を反映
+		article.setTemplateId(workEntity.getTemplateId());
+		article.setTemplateBackgroundImageAssetId(
+				workEntity.getBackgroundImageAssetId());
 
-	    articleRepository.save(article);
+		articleRepository.save(article);
 
-	    articleTemplateRepository.deleteByUserIdAndArticleId(
-	            userId, articleId);
+		// 記事側のテンプレート設定が既に存在するか確認
+		Optional<ArticleTemplateEntity> articleOptional = articleTemplateRepository.findByUserIdAndArticleId(
+				userId, articleId);
 
-	    entity.setWorkId(null);
-	    entity.setArticleId(articleId);
+		if (articleOptional.isPresent()) {
 
-	    articleTemplateRepository.save(entity);
+			// 既存レコードをwork側の最新設定で更新
+			ArticleTemplateEntity articleEntity = articleOptional.get();
+
+			articleEntity.setTemplateId(workEntity.getTemplateId());
+			articleEntity.setBackgroundImageAssetId(
+					workEntity.getBackgroundImageAssetId());
+			articleEntity.setBackgroundColor(
+					workEntity.getBackgroundColor());
+			articleEntity.setUpdateDate(workEntity.getUpdateDate());
+
+			articleTemplateRepository.save(articleEntity);
+
+			// work側のレコードだけを整理
+			articleTemplateRepository.delete(workEntity);
+
+		} else {
+
+			// 記事側にレコードがなければwork側をそのまま移行
+			workEntity.setWorkId(null);
+			workEntity.setArticleId(articleId);
+
+			articleTemplateRepository.save(workEntity);
+		}
 	}
 }

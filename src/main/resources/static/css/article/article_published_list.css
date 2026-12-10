@@ -35,6 +35,24 @@ td button.btn-delete {
 	margin-top: 16px;
 }
 
+.sort-button {
+	border: none;
+	background: transparent;
+	padding: 0;
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+}
+
+.sort-button:hover {
+	text-decoration: underline;
+}
+
+.sort-button:focus-visible {
+	outline: 2px solid #666;
+	outline-offset: 2px;
+}
+
 /* スマートフォン対応 */
 @media (max-width: 600px) {
 

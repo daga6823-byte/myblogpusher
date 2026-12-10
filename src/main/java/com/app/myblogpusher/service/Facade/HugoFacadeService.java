@@ -89,31 +89,35 @@ public class HugoFacadeService {
 		}
 
 		if (rendered != null) {
-		    // 記事専用CSSをHugoリポジトリへ保存する
+		    // 記事専用CSSをHugoリポジトリに保存する
 		    String cssPath = hugoTemplateCssWriter.save(
 		            git,
 		            repoPath,
 		            contentPath,
 		            rendered);
 
-		    // 記事専用CSSの管理情報をDBへ登録・更新する
+		    // CSS管理情報をDBへ登録・更新する
 		    articleTemplateCssService.save(
 		            article.getUserId(),
 		            article.getArticleId(),
 		            article.getTemplateId(),
 		            cssPath);
 
-		    // Front Matterに記事専用CSSの参照先を設定する
+		    // Front Matterに実際のCSS保存先を設定する
 		    content = HugoFrontMatterUtil.appendTemplateCss(
 		            content,
 		            cssPath);
 		}
 
+		// 記事Markdownを保存する
 		Files.write(
-				contentPath,
-				content.getBytes(StandardCharsets.UTF_8));
+		        contentPath,
+		        content.getBytes(StandardCharsets.UTF_8));
 
-		git.add().addFilepattern("content").call();
+		// 記事Markdownと記事専用CSSをまとめてGitに追加する
+		git.add()
+		        .addFilepattern(".")
+		        .call();
 	}
 
 	/**
