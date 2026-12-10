@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import com.app.myblogpusher.dto.UserAdminListItem;
 import com.app.myblogpusher.entity.UserMaster;
 import com.app.myblogpusher.repository.UserMasterRepository;
 
@@ -55,10 +56,16 @@ public class UserApprovalController {
 		}
 
 		// ログイン中のユーザー自身を除外する。
-		List<UserMaster> users = userMasterRepository.findAll()
+		List<UserAdminListItem> users = userMasterRepository.findAll()
 				.stream()
 				.filter(user -> !user.getUserId()
 						.equals(loginUser.getUserId()))
+				.map(user -> new UserAdminListItem(
+						user.getUserId(),
+						user.getLoginId(),
+						user.getUserName(),
+						user.getRole(),
+						user.getUserStatus()))
 				.toList();
 
 		model.addAttribute("users", users);

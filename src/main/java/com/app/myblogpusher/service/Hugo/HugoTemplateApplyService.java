@@ -1,25 +1,27 @@
 /**
  * 記事へのテンプレート反映を担当するサービス
  *
- * テンプレートのHTML・CSSを生成し、記事本文の旧テンプレートHTMLを置き換え、
- * Front Matterへテンプレート参照CSSを設定する。
- * 置換はHugoTemplateHtmlReplacer、Front Matterの更新はHugoFrontMatterUtilへ委譲する。
+ * テンプレートのHTML・CSSを生成し、記事本文の旧テンプレートHTMLを置き換える。
+ * 記事用CSSのFront Matter設定は、保存先が確定した後にHugoFacadeServiceで行う。
  */
 
 package com.app.myblogpusher.service.Hugo;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
 import com.app.myblogpusher.entity.Article.ArticleEntity;
 import com.app.myblogpusher.entity.Article.ArticleTemplateCellEntity;
+import com.app.myblogpusher.entity.Article.ArticleTemplateEntity;
 import com.app.myblogpusher.service.Article.ArticleTemplateCellService;
+import com.app.myblogpusher.service.Article.ArticleTemplateService;
 import com.app.myblogpusher.service.Image.ImageAssetQueryService;
 import com.app.myblogpusher.service.Template.TemplateRenderService;
-import com.app.myblogpusher.util.HugoFrontMatterUtil;
 import com.app.myblogpusher.util.HugoTemplateHtmlReplacer;
+import com.app.myblogpusher.util.Template.TemplateCssUtil;
 
 import lombok.RequiredArgsConstructor;
 
@@ -27,72 +29,104 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class HugoTemplateApplyService {
 
-	private final TemplateRenderService templateRenderService;
+    private final TemplateRenderService templateRenderService;
 
-	private final ImageAssetQueryService imageAssetQueryService;
+    private final ImageAssetQueryService imageAssetQueryService;
 
-	private final ArticleTemplateCellService articleTemplateCellService;
+    private final ArticleTemplateCellService articleTemplateCellService;
 
-	/**
-	 * テンプレート反映後の本文と、生成したHTML・CSSの情報
-	 *
-	 * renderedにはcss、cssFileName、htmlが入る。
-	 */
-	public record TemplateApplyResult(
-			String content,
-			Map<String, String> rendered) {
-	}
+    private final ArticleTemplateService articleTemplateService;
 
-	/**
-	 * 記事本文へテンプレートを反映する。
-	 */
-	public TemplateApplyResult apply(
-	        ArticleEntity article,
-	        String content,
-	        Long workId) {
+    /**
+     * テンプレート反映後の本文と、生成したHTML・CSSの情報
+     *
+     * renderedにはcss、cssFileName、htmlが入る。
+     */
+    public record TemplateApplyResult(
+            String content,
+            Map<String, String> rendered) {
+    }
 
-		Long templateId = article.getTemplateId();
+    /**
+     * 記事本文へテンプレートを反映する。
+     */
+    public TemplateApplyResult apply(
+            ArticleEntity article,
+            String content,
+            Long workId) {
 
-		String backgroundImageUrl = null;
+        Long templateId = article.getTemplateId();
 
-		if (article.getTemplateBackgroundImageAssetId() != null) {
-			backgroundImageUrl = imageAssetQueryService.getImageUrl(
-					article.getUserId(),
-					article.getTemplateBackgroundImageAssetId());
-		}
+        String backgroundImageUrl = null;
 
-		List<ArticleTemplateCellEntity> cells = articleTemplateCellService.findByArticleId(
-				article.getUserId(),
-				article.getArticleId());
+        if (article.getTemplateBackgroundImageAssetId() != null) {
+            backgroundImageUrl = imageAssetQueryService.getImageUrl(
+                    article.getUserId(),
+                    article.getTemplateBackgroundImageAssetId());
+        }
 
-		Map<String, String> rendered =
-		        templateRenderService.generate(
-		        		article.getUserId(),
-		                article.getTemplateId(),
-		                backgroundImageUrl,
-		                cells,
-		                article.getArticleId());
+        List<ArticleTemplateCellEntity> cells;
 
-		String templateHtml = rendered.get("html");
+        if (workId != null) {
+            cells = articleTemplateCellService.findByWorkId(
+                    article.getUserId(),
+                    workId);
+        } else if (article.getArticleId() != null) {
+            cells = articleTemplateCellService.findByArticleId(
+                    article.getUserId(),
+                    article.getArticleId());
+        } else {
+            cells = List.of();
+        }
 
-		if (templateHtml == null || templateHtml.isBlank()) {
-			throw new IllegalStateException(
-					"テンプレートHTMLを生成できませんでした。templateId=" + templateId);
-		}
+        Map<String, String> rendered = templateRenderService.generate(
+                article.getUserId(),
+                templateId,
+                backgroundImageUrl,
+                cells,
+                article.getArticleId(),
+                true);
 
-		String updatedContent = HugoTemplateHtmlReplacer.replace(content, templateHtml);
+        String templateHtml = rendered.get("html");
 
-		String cssFileName = rendered.get("cssFileName");
+        if (templateHtml == null || templateHtml.isBlank()) {
+            throw new IllegalStateException(
+                    "テンプレートHTMLを生成できませんでした。templateId=" + templateId);
+        }
 
-		if (cssFileName == null || cssFileName.isBlank()) {
-			throw new IllegalStateException(
-					"テンプレートCSSファイル名が取得できません。");
-		}
+        String updatedContent = HugoTemplateHtmlReplacer.replace(
+                content,
+                templateHtml);
 
-		updatedContent = HugoFrontMatterUtil.appendTemplateCss(
-				updatedContent,
-				cssFileName);
+        Optional<ArticleTemplateEntity> articleTemplate;
 
-		return new TemplateApplyResult(updatedContent, rendered);
-	}
+        if (workId != null) {
+            articleTemplate = articleTemplateService.findByWorkId(
+                    article.getUserId(),
+                    workId);
+        } else if (article.getArticleId() != null) {
+            articleTemplate = articleTemplateService.findByArticleId(
+                    article.getUserId(),
+                    article.getArticleId());
+        } else {
+            articleTemplate = Optional.empty();
+        }
+
+        String backgroundColor = articleTemplate
+                .map(ArticleTemplateEntity::getBackgroundColor)
+                .orElse(null);
+
+        if (backgroundColor != null
+                && !backgroundColor.isBlank()
+                && TemplateCssUtil.isSafeCssValue(backgroundColor)) {
+            rendered.put(
+                    "css",
+                    rendered.get("css")
+                            + "\n.mbp-template-" + templateId
+                            + " { background-color: "
+                            + backgroundColor + "; }\n");
+        }
+
+        return new TemplateApplyResult(updatedContent, rendered);
+    }
 }

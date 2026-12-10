@@ -35,7 +35,6 @@
 				<th>ユーザーID</th>
 				<th>ログインID</th>
 				<th>ユーザー名</th>
-				<th>メールアドレス</th>
 				<th>ロール</th>
 				<th>ユーザー状態</th>
 				<th>権限変更</th>
@@ -50,8 +49,6 @@
 				<td th:text="${user.loginId}"></td>
 
 				<td th:text="${user.userName}"></td>
-
-				<td th:text="${user.email}"></td>
 
 				<td>
 					<span th:if="${user.role == 0}">承認待ち</span>

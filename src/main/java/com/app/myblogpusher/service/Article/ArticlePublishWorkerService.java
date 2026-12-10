@@ -16,185 +16,201 @@ import com.app.myblogpusher.entity.Article.ArticleWorkEntity;
 import com.app.myblogpusher.service.ApplicationErrorLogService;
 import com.app.myblogpusher.service.Facade.GitHubFacadeService;
 import com.app.myblogpusher.service.Github.GitHubActionsService;
+import com.app.myblogpusher.service.Github.GitHubPushService;
 
 @Service
 public class ArticlePublishWorkerService {
 
-	@Autowired
-	private ArticleWorkService articleWorkService;
+    @Autowired
+    private ArticleWorkService articleWorkService;
 
-	@Autowired
-	private ArticleService articleService;
+    @Autowired
+    private ArticleService articleService;
 
-	@Autowired
-	private GitHubFacadeService gitHubFacadeService;
+    @Autowired
+    private ArticleTemplateService articleTemplateService;
 
-	@Autowired
-	private GitHubActionsService gitHubActionsService;
+    @Autowired
+    private GitHubFacadeService gitHubFacadeService;
 
-	@Autowired
-	private ApplicationErrorLogService applicationErrorLogService;
+    @Autowired
+    private GitHubActionsService gitHubActionsService;
 
-	/**
-	 * 1記事分の投稿処理を実行する。
-	 *
-	 * 投稿に失敗した場合は、記事をエラー状態に更新する。
-	 */
-	public void publish(
-			UserRepositoryEntity repo,
-			String cipherKey,
-			ArticleWorkEntity work,
-			String thumbnailUrl) {
+    @Autowired
+    private ApplicationErrorLogService applicationErrorLogService;
 
-		try {
+    /**
+     * 1記事分の投稿処理を実行する。
+     *
+     * 投稿に失敗した場合は、記事をエラー状態に更新する。
+     */
+    public void publish(
+            UserRepositoryEntity repo,
+            String cipherKey,
+            ArticleWorkEntity work,
+            String thumbnailUrl) {
 
-			System.err.println(
-					"### ArticlePublishWorkerService.publish START ### workId="
-							+ work.getWorkId());
+        try {
 
-			// 投稿処理中(status=1)のWorkだけを投稿する。
-			// 非同期処理開始後にstatusが変更された場合の誤投稿を防ぐ。
-			if (work.getStatus() == null || work.getStatus() != 1) {
-				return;
-			}
+            System.err.println(
+                    "### ArticlePublishWorkerService.publish START ### workId="
+                            + work.getWorkId());
 
-			// GitHub APIで投稿可能か確認する。
-			if (!gitHubFacadeService.canPublish(repo, cipherKey)) {
-				articleWorkService.updatePublishError(
-						work.getWorkId(),
-						"GITHUB_PERMISSION_CHECK_FAILED",
-						"GitHub APIで投稿権限を確認できませんでした。",
-						"GitHub APIへの投稿権限確認に失敗しました。",
-						work.getUserId());
-				return;
-			}
+            // 投稿処理中(status=1)のWorkだけを投稿する。
+            // 非同期処理開始後にstatusが変更された場合の誤投稿を防ぐ。
+            if (work.getStatus() == null || work.getStatus() != 1) {
+                return;
+            }
 
-			// ArticleWorkのカテゴリー経路を取得する。
-			String categoryPath = work.getHugoPath();
+            // GitHub APIで投稿可能か確認する。
+            if (!gitHubFacadeService.canPublish(repo, cipherKey)) {
+                articleWorkService.updatePublishError(
+                        work.getWorkId(),
+                        "GITHUB_PERMISSION_CHECK_FAILED",
+                        "GitHub APIで投稿権限を確認できませんでした。",
+                        "GitHub APIへの投稿権限確認に失敗しました。",
+                        work.getUserId());
+                return;
+            }
 
-			// ArticleWork.articleIdを基準に元の記事を取得する。
-			// カテゴリー変更後のhugoPathではなく、元の記事そのものを特定する。
-			ArticleEntity existingArticle = null;
+            // ArticleWorkのカテゴリー経路を取得する。
+            String categoryPath = work.getHugoPath();
 
-			if (work.getArticleId() != null) {
-				existingArticle = articleService.findById(
-						work.getArticleId());
-			}
+            // ArticleWork.articleIdを基準に元の記事を取得する。
+            // カテゴリー変更後のhugoPathではなく、元の記事そのものを特定する。
+            ArticleEntity existingArticle = null;
 
-			// GitHub投稿用のArticleをメモリ上だけで作成する。
-			ArticleEntity article = new ArticleEntity();
-			article.setUserId(work.getUserId());
-			article.setTitle(work.getTitle());
-			article.setSlug(work.getSlug());
-			// GitHub投稿用Articleにはカテゴリー経路を設定する。
-			// GitHub上のフルパスはGitHubPushService側でslugと結合する。
-			article.setHugoPath(categoryPath);
-			article.setContent(
-					applyThumbnailToFrontMatter(
-							work.getContent(),
-							thumbnailUrl));
-			article.setThumbnailUrl(thumbnailUrl);
+            if (work.getArticleId() != null) {
+                existingArticle = articleService.findById(
+                        work.getArticleId());
+            }
 
-			// GitHub投稿を実行する。
-			// 投稿成功前にArticleテーブルへ保存しない。
-			String commitSha = gitHubFacadeService.pushArticle(
-			        repo,
-			        cipherKey,
-			        article,
-			        existingArticle,
-			        existingArticle == null,
-			        work.getSlug(),
-			        work.getWorkId());
+            // GitHub投稿用のArticleをメモリ上だけで作成する。
+            ArticleEntity article = new ArticleEntity();
+            article.setUserId(work.getUserId());
+            article.setTitle(work.getTitle());
+            article.setSlug(work.getSlug());
+            article.setHugoPath(categoryPath);
+            article.setContent(
+                    applyThumbnailToFrontMatter(
+                            work.getContent(),
+                            thumbnailUrl));
+            article.setThumbnailUrl(thumbnailUrl);
 
-			gitHubActionsService.waitForDeployment(
-					repo, cipherKey, commitSha);
+            // 投稿前のテンプレート設定を、GitHub記事生成処理へ渡す。
+            articleTemplateService.findByWorkId(
+                    work.getUserId(),
+                    work.getWorkId())
+                    .ifPresent(template -> {
+                        article.setTemplateId(template.getTemplateId());
+                        article.setTemplateBackgroundImageAssetId(
+                                template.getBackgroundImageAssetId());
+                    });
 
-			articleService.completePublish(
-					work, work.getSlug(), thumbnailUrl);
+            GitHubPushService.PushResult pushResult =
+                    gitHubFacadeService.pushArticle(
+                            repo,
+                            cipherKey,
+                            article,
+                            existingArticle,
+                            existingArticle == null,
+                            work.getSlug(),
+                            work.getWorkId());
 
-			System.err.println(
-					"[PUBLISH_DEBUG] workId=" + work.getWorkId()
-							+ " step=complete_publish_returned");
+            gitHubActionsService.waitForDeployment(
+                    repo,
+                    cipherKey,
+                    pushResult.commitSha());
 
-		} catch (Exception e) {
+            articleService.completePublish(
+                    work,
+                    work.getSlug(),
+                    thumbnailUrl,
+                    pushResult.cssPath());
 
-			System.err.println(
-					"### ArticlePublishWorkerService.publish CATCH ### workId="
-							+ work.getWorkId());
+            System.err.println(
+                    "[PUBLISH_DEBUG] workId=" + work.getWorkId()
+                            + " step=complete_publish_returned");
 
-			applicationErrorLogService.recordAsync(
-					e,
-					work.getUserId(),
-					"ArticlePublishWorkerService.publish");
+        } catch (Exception e) {
 
-			String errorMessage = e.getClass().getSimpleName()
-					+ ": " + e.getMessage();
+            System.err.println(
+                    "### ArticlePublishWorkerService.publish CATCH ### workId="
+                            + work.getWorkId());
 
-			java.io.StringWriter stringWriter = new java.io.StringWriter();
+            applicationErrorLogService.recordAsync(
+                    e,
+                    work.getUserId(),
+                    "ArticlePublishWorkerService.publish");
 
-			e.printStackTrace(new java.io.PrintWriter(stringWriter));
+            String errorMessage = e.getClass().getSimpleName()
+                    + ": " + e.getMessage();
 
-			articleWorkService.updatePublishError(
-					work.getWorkId(),
-					e.getClass().getSimpleName(),
-					errorMessage,
-					stringWriter.toString(),
-					work.getUserId());
-		}
-	}
+            java.io.StringWriter stringWriter = new java.io.StringWriter();
 
-	/**
-	 * 記事のFront MatterへサムネイルURLを設定する。
-	 *
-	 * 既存のimageがあれば置き換え、
-	 * 存在しなければFront Matterへ追加する。
-	 */
-	private String applyThumbnailToFrontMatter(
-			String content,
-			String thumbnailUrl) {
+            e.printStackTrace(new java.io.PrintWriter(stringWriter));
 
-		if (content == null
-				|| thumbnailUrl == null
-				|| thumbnailUrl.isBlank()) {
-			return content;
-		}
+            articleWorkService.updatePublishError(
+                    work.getWorkId(),
+                    e.getClass().getSimpleName(),
+                    errorMessage,
+                    stringWriter.toString(),
+                    work.getUserId());
+        }
+    }
 
-		final String escapedThumbnailUrl = thumbnailUrl
-				.replace("\\", "\\\\")
-				.replace("\"", "\\\"");
+    /**
+     * 記事のFront MatterへサムネイルURLを設定する。
+     *
+     * 既存のimageがあれば置き換え、
+     * 存在しなければFront Matterへ追加する。
+     */
+    private String applyThumbnailToFrontMatter(
+            String content,
+            String thumbnailUrl) {
 
-		final String imageLine = "image = \"" + escapedThumbnailUrl + "\"";
+        if (content == null
+                || thumbnailUrl == null
+                || thumbnailUrl.isBlank()) {
+            return content;
+        }
 
-		final String frontMatterEnd = "\n+++\n";
-		final int endIndex = content.indexOf(frontMatterEnd);
+        final String escapedThumbnailUrl = thumbnailUrl
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"");
 
-		if (endIndex == -1) {
-			return content;
-		}
+        final String imageLine = "image = \"" + escapedThumbnailUrl + "\"";
 
-		String frontMatter = content.substring(0, endIndex);
-		String[] lines = frontMatter.split("\n", -1);
-		StringBuilder updatedFrontMatter = new StringBuilder();
-		boolean replaced = false;
+        final String frontMatterEnd = "\n+++\n";
+        final int endIndex = content.indexOf(frontMatterEnd);
 
-		for (String line : lines) {
-			if (line.trim().startsWith("image =")) {
-				updatedFrontMatter.append(imageLine);
-				replaced = true;
-			} else {
-				updatedFrontMatter.append(line);
-			}
+        if (endIndex == -1) {
+            return content;
+        }
 
-			updatedFrontMatter.append('\n');
-		}
+        String frontMatter = content.substring(0, endIndex);
+        String[] lines = frontMatter.split("\n", -1);
+        StringBuilder updatedFrontMatter = new StringBuilder();
+        boolean replaced = false;
 
-		if (!replaced) {
-			updatedFrontMatter
-					.append(imageLine)
-					.append('\n');
-		}
+        for (String line : lines) {
+            if (line.trim().startsWith("image =")) {
+                updatedFrontMatter.append(imageLine);
+                replaced = true;
+            } else {
+                updatedFrontMatter.append(line);
+            }
 
-		return updatedFrontMatter.toString()
-				+ content.substring(endIndex);
-	}
+            updatedFrontMatter.append('\n');
+        }
+
+        if (!replaced) {
+            updatedFrontMatter
+                    .append(imageLine)
+                    .append('\n');
+        }
+
+        return updatedFrontMatter.toString()
+                + content.substring(endIndex);
+    }
 }

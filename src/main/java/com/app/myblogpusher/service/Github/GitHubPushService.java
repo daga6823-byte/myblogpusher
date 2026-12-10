@@ -22,92 +22,97 @@ import com.app.myblogpusher.service.Facade.HugoFacadeService;
 @Service
 public class GitHubPushService {
 
-	private final GitWorkspaceService gitWorkspaceService;
-	private final HugoFacadeService hugoArticleService;
+    public record PushResult(
+            String commitSha,
+            String cssPath) {
+    }
 
-	public GitHubPushService(
-			GitWorkspaceService gitWorkspaceService,
-			HugoFacadeService hugoArticleService) {
+    private final GitWorkspaceService gitWorkspaceService;
+    private final HugoFacadeService hugoArticleService;
 
-		this.gitWorkspaceService = gitWorkspaceService;
-		this.hugoArticleService = hugoArticleService;
-	}
+    public GitHubPushService(
+            GitWorkspaceService gitWorkspaceService,
+            HugoFacadeService hugoArticleService) {
 
-	/**
-	 * 記事をMarkdownファイルとしてGitHubへプッシュ
-	 */
-	public String pushArticle(
-			UserRepositoryEntity repoEntity,
-			String cipherKey,
-			ArticleEntity article,
-			ArticleEntity existingArticle,
-			boolean newArticle,
-			String slug,
-			Long workId)
-			throws IOException, GitAPIException {
+        this.gitWorkspaceService = gitWorkspaceService;
+        this.hugoArticleService = hugoArticleService;
+    }
 
-		try (GitWorkspace workspace = gitWorkspaceService.open(
-				repoEntity,
-				cipherKey)) {
+    /**
+     * 記事をMarkdownファイルとしてGitHubへプッシュ
+     */
+    public PushResult pushArticle(
+            UserRepositoryEntity repoEntity,
+            String cipherKey,
+            ArticleEntity article,
+            ArticleEntity existingArticle,
+            boolean newArticle,
+            String slug,
+            Long workId)
+            throws IOException, GitAPIException {
 
-			Git git = workspace.getGit();
-			String repoPath = workspace.getRepoPath();
+        try (GitWorkspace workspace = gitWorkspaceService.open(
+                repoEntity,
+                cipherKey)) {
 
-			System.out.println("=== GitHubPushService.pushArticle ===");
-			System.out.println("newArticle       = " + newArticle);
-			System.out.println("article.articleId = " + article.getArticleId());
-			System.out.println("article.slug      = " + article.getSlug());
-			System.out.println("article.hugoPath  = " + article.getHugoPath());
+            Git git = workspace.getGit();
+            String repoPath = workspace.getRepoPath();
 
-			if (existingArticle != null) {
-				System.out.println("existingArticle.articleId = "
-						+ existingArticle.getArticleId());
-				System.out.println("existingArticle.hugoPath  = "
-						+ existingArticle.getHugoPath());
-			} else {
-				System.out.println("existingArticle = null");
-			}
+            System.out.println("=== GitHubPushService.pushArticle ===");
+            System.out.println("newArticle       = " + newArticle);
+            System.out.println("article.articleId = " + article.getArticleId());
+            System.out.println("article.slug      = " + article.getSlug());
+            System.out.println("article.hugoPath  = " + article.getHugoPath());
 
-			// カテゴリー経路とslugを結合してGitHub上の記事フルパスを生成する。
-			String newHugoPath = article.getHugoPath() + "/" + slug;
+            if (existingArticle != null) {
+                System.out.println("existingArticle.articleId = "
+                        + existingArticle.getArticleId());
+                System.out.println("existingArticle.hugoPath  = "
+                        + existingArticle.getHugoPath());
+            } else {
+                System.out.println("existingArticle = null");
+            }
 
-			// 既存記事のカテゴリー変更やslug変更があれば、記事ファイルを移動する。
-			if (existingArticle != null
-					&& existingArticle.getHugoPath() != null
-					&& !existingArticle.getHugoPath().equals(newHugoPath)) {
+            // カテゴリー経路とslugを結合してGitHub上の記事フルパスを生成する。
+            String newHugoPath = article.getHugoPath() + "/" + slug;
 
-				System.out.println("=== Hugoパス変更検出 ===");
-				System.out.println("旧パス: " + existingArticle.getHugoPath());
-				System.out.println("新パス: " + newHugoPath);
+            // 既存記事のカテゴリー変更やslug変更があれば、記事ファイルを移動する。
+            if (existingArticle != null
+                    && existingArticle.getHugoPath() != null
+                    && !existingArticle.getHugoPath().equals(newHugoPath)) {
 
-				hugoArticleService.moveArticle(
-						git,
-						repoPath,
-						existingArticle.getHugoPath(),
-						newHugoPath);
-			}
+                System.out.println("=== Hugoパス変更検出 ===");
+                System.out.println("旧パス: " + existingArticle.getHugoPath());
+                System.out.println("新パス: " + newHugoPath);
 
-			hugoArticleService.createArticle(
-			        git,
-			        repoPath,
-			        article,
-			        slug,
-			        workId);
+                hugoArticleService.moveArticle(
+                        git,
+                        repoPath,
+                        existingArticle.getHugoPath(),
+                        newHugoPath);
+            }
 
-			String commitMessage = newArticle
-					? "Add article: "
-					: "Update article: ";
+            String cssPath = hugoArticleService.createArticle(
+                    git,
+                    repoPath,
+                    article,
+                    slug,
+                    workId);
 
-			RevCommit commit = git.commit()
-					.setMessage(commitMessage + article.getSlug())
-					.setAuthor(
-							"Myblogpusher",
-							"noreply@myblogpusher.local")
-					.call();
+            String commitMessage = newArticle
+                    ? "Add article: "
+                    : "Update article: ";
 
-			workspace.push();
+            RevCommit commit = git.commit()
+                    .setMessage(commitMessage + article.getSlug())
+                    .setAuthor(
+                            "Myblogpusher",
+                            "noreply@myblogpusher.local")
+                    .call();
 
-			return commit.getName();
-		}
-	}
+            workspace.push();
+
+            return new PushResult(commit.getName(), cssPath);
+        }
+    }
 }
