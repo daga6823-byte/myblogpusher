@@ -43,6 +43,14 @@ public interface ImageAssetRepository extends JpaRepository<ImageAssetEntity, Lo
 			Long userId,
 			String folderName);
 
+	@Query("SELECT i FROM ImageAssetEntity i "
+			+ "WHERE i.userId = :userId "
+			+ "AND (i.folderName = :folderPath "
+			+ "OR LOCATE(CONCAT(:folderPath, '/'), i.folderName) = 1)")
+	List<ImageAssetEntity> findByUserIdAndFolderPathTree(
+			@Param("userId") Long userId,
+			@Param("folderPath") String folderPath);
+
 	/**
 	 * ログインユーザーが所有する画像を画像IDで取得する。
 	 */

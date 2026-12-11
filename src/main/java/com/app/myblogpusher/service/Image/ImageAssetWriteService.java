@@ -25,6 +25,8 @@ import com.app.myblogpusher.entity.ImageAssetEntity;
 import com.app.myblogpusher.repository.ImageAssetRepository;
 import com.app.myblogpusher.service.Facade.SupabaseFacadeService;
 
+import jakarta.transaction.Transactional;
+
 @Service
 public class ImageAssetWriteService {
 
@@ -284,44 +286,38 @@ public class ImageAssetWriteService {
 	/**
 	 * フォルダ名を変更し、Storage上の実ファイルとDB登録情報を更新する。
 	 */
+	@Transactional
 	public void renameFolder(
 			String oldFolderName,
 			String newFolderName,
 			Long userId) {
 
-		if (oldFolderName == null || oldFolderName.isBlank()
-				|| newFolderName == null || newFolderName.isBlank()) {
+		String oldFolderPath = normalizeFolderPath(oldFolderName);
+		String newFolderPath = normalizeFolderPath(newFolderName);
+
+		if (oldFolderPath.equals(newFolderPath)) {
 			throw new IllegalArgumentException(
-					"変更前後のフォルダ名を指定してください");
+					"変更前後のフォルダパスが同じです");
 		}
 
-		if (oldFolderName.equals(newFolderName)) {
+		if (newFolderPath.startsWith(oldFolderPath + "/")) {
 			throw new IllegalArgumentException(
-					"変更前後のフォルダ名が同じです");
+					"移動先を移動元フォルダの配下には指定できません");
 		}
 
-		if (oldFolderName.contains("/") || newFolderName.contains("/")
-				|| oldFolderName.equals(".") || newFolderName.equals(".")
-				|| oldFolderName.equals("..") || newFolderName.equals("..")) {
-			throw new IllegalArgumentException(
-					"フォルダ名に使用できない文字が含まれています");
-		}
-
-		List<ImageAssetEntity> assets = imageAssetRepository.findByUserIdAndFolderName(
-				userId, oldFolderName);
+		List<ImageAssetEntity> assets = imageAssetRepository.findByUserIdAndFolderPathTree(
+				userId,
+				oldFolderPath);
 
 		if (assets.isEmpty()) {
 			throw new IllegalArgumentException(
 					"変更対象の画像が見つかりません");
 		}
 
-		// Storageの実ファイルをフォルダ単位で移動する。
 		Map<String, String> movedPaths = supabaseFacade.renameFolder(
-				oldFolderName, newFolderName);
+				oldFolderPath, newFolderPath);
 
 		try {
-			LocalDateTime now = LocalDateTime.now();
-
 			for (ImageAssetEntity asset : assets) {
 				String newStoragePath = movedPaths.get(asset.getStoragePath());
 
@@ -330,16 +326,23 @@ public class ImageAssetWriteService {
 							"Storage上の画像パスとDB登録情報が一致しません");
 				}
 
-				asset.setFolderName(newFolderName);
+				String relativeFolderPath = asset.getFolderName().substring(oldFolderPath.length());
+
+				asset.setFolderName(newFolderPath + relativeFolderPath);
 				asset.setStoragePath(newStoragePath);
 				asset.setUpdateUser(userId);
 			}
 
 			imageAssetRepository.saveAll(assets);
+			imageFolderService.moveFolderPath(
+					userId,
+					oldFolderPath,
+					newFolderPath);
+
+			imageAssetRepository.flush();
 			imageAssetCache.clear(userId);
 
 		} catch (Exception e) {
-			// DB更新に失敗した場合はStorageを元のフォルダへ戻す。
 			try {
 				supabaseFacade.restoreMovedPaths(movedPaths);
 			} catch (Exception rollbackException) {
@@ -349,6 +352,31 @@ public class ImageAssetWriteService {
 			throw new RuntimeException(
 					"フォルダ情報の更新に失敗しました", e);
 		}
+	}
+
+	private String normalizeFolderPath(String folderPath) {
+		if (folderPath == null || folderPath.isBlank()) {
+			throw new IllegalArgumentException("フォルダパスを指定してください");
+		}
+
+		String normalizedPath = folderPath.trim();
+
+		if (normalizedPath.length() > 255
+				|| normalizedPath.startsWith("/")
+				|| normalizedPath.endsWith("/")
+				|| normalizedPath.contains("\\")) {
+			throw new IllegalArgumentException("フォルダパスが不正です");
+		}
+
+		List<String> segments = List.of(normalizedPath.split("/", -1));
+
+		if (segments.stream().anyMatch(segment -> segment.isBlank()
+				|| ".".equals(segment)
+				|| "..".equals(segment))) {
+			throw new IllegalArgumentException("フォルダパスが不正です");
+		}
+
+		return normalizedPath;
 	}
 
 	/**
