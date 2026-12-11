@@ -64,14 +64,13 @@ public class ImageAssetImportService {
 					? path.substring(lastSlash + 1)
 					: path;
 
-			if (!folderName.isBlank()) {
-				imageFolderService.ensureFolderPath(
-						userId,
-						folderName);
-			}
+			Long folderId = folderName.isBlank()
+					? null
+					: imageFolderService.ensureFolderPath(userId, folderName);
 
 			ImageAssetEntity asset = new ImageAssetEntity();
 			asset.setUserId(userId);
+			asset.setFolderId(folderId);
 			asset.setFolderName(folderName);
 			asset.setFileName(fileName);
 			asset.setStoragePath(path);

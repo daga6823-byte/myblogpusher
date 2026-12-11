@@ -30,6 +30,13 @@ public class ImageFolderEntity {
 	@Column(name = "user_id", nullable = false)
 	private Long userId;
 
+	@Column(name = "folder_name", length = 255)
+	private String folderName;
+
+	@Column(name = "parent_folder_id")
+	private Long parentFolderId;
+
+	// 移行中の既存サービスとの互換用。後続の切替後に廃止する。
 	@Column(name = "folder_path", nullable = false, length = 255)
 	private String folderPath;
 

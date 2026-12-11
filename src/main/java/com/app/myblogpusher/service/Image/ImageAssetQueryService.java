@@ -9,6 +9,8 @@
 package com.app.myblogpusher.service.Image;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -19,7 +21,9 @@ import org.springframework.stereotype.Service;
 import com.app.myblogpusher.dto.ImageAssetView;
 import com.app.myblogpusher.dto.ImageCategoryDto;
 import com.app.myblogpusher.entity.ImageAssetEntity;
+import com.app.myblogpusher.entity.ImageFolderEntity;
 import com.app.myblogpusher.repository.ImageAssetRepository;
+import com.app.myblogpusher.repository.ImageFolderRepository;
 import com.app.myblogpusher.service.Supabase.SupabaseStorageService;
 
 @Service
@@ -29,10 +33,36 @@ public class ImageAssetQueryService {
 	private ImageAssetRepository imageAssetRepository;
 
 	@Autowired
+	private ImageFolderRepository imageFolderRepository;
+
+	@Autowired
+	private ImageFolderService imageFolderService;
+
+	@Autowired
 	private SupabaseStorageService supabaseStorageService;
 
 	@Autowired
 	private ImageAssetCache imageAssetCache;
+
+	/**
+	 * フォルダパスからIDを解決する。
+	 */
+	private Long findFolderIdByPath(Long userId, String folderPath) {
+		String normalizedPath = folderPath.trim().replace('\\', '/');
+
+		return imageFolderRepository
+				.findByUserIdAndFolderPath(userId, normalizedPath)
+				.map(folder -> folder.getFolderId())
+				.orElse(null);
+	}
+
+	private Map<Long, String> loadFolderPathsById(Long userId) {
+		return imageFolderRepository.findByUserIdOrderByFolderPathAsc(userId)
+				.stream()
+				.collect(Collectors.toMap(
+						ImageFolderEntity::getFolderId,
+						ImageFolderEntity::getFolderPath));
+	}
 
 	/**
 	 * DBに記録された画像一覧からURLリストを組み立てる。
@@ -45,23 +75,24 @@ public class ImageAssetQueryService {
 		List<ImageAssetEntity> assets;
 
 		if (folderName != null && !folderName.isBlank()) {
+			Long folderId = findFolderIdByPath(userId, folderName);
+
+			if (folderId == null) {
+				return List.of();
+			}
 
 			assets = imageAssetRepository
-					.findByUserIdAndFolderNameOrderByUploadDateDesc(
+					.findByUserIdAndFolderIdOrderByUploadDateDesc(
 							userId,
-							folderName,
-							Pageable.unpaged())
-					.getContent();
-
+							folderId);
 		} else {
-
 			assets = imageAssetRepository
 					.findByUserIdOrderByUploadDateDesc(userId);
 		}
 
 		return assets.stream()
-				.map(a -> supabaseStorageService.getImageUrl(
-						a.getStoragePath()))
+				.map(asset -> supabaseStorageService.getImageUrl(
+						asset.getStoragePath()))
 				.toList();
 	}
 
@@ -72,45 +103,45 @@ public class ImageAssetQueryService {
 	 * キャッシュを利用する。
 	 */
 	public List<ImageAssetView> listImages(Long userId, String folderName) {
-		List<ImageAssetView> cachedImages;
+		boolean allFolders = folderName == null || folderName.isBlank();
 
-		if (folderName == null || folderName.isBlank()) {
-			cachedImages = imageAssetCache.getImages(userId);
-			if (cachedImages != null) {
-				return cachedImages;
-			}
-		} else {
-			cachedImages = imageAssetCache.getFolderImages(userId, folderName);
-			if (cachedImages != null) {
-				return cachedImages;
-			}
+		List<ImageAssetView> cachedImages = allFolders
+				? imageAssetCache.getImages(userId)
+				: imageAssetCache.getFolderImages(userId, folderName);
+
+		if (cachedImages != null) {
+			return cachedImages;
 		}
 
-		Pageable pageable = PageRequest.of(0, folderName == null || folderName.isBlank() ? 12 : 100);
-
+		Pageable pageable = PageRequest.of(0, allFolders ? 12 : 100);
 		List<ImageAssetEntity> assets;
-		if (folderName == null || folderName.isBlank()) {
+
+		if (allFolders) {
 			assets = imageAssetRepository
 					.findByUserIdOrderByUploadDateDesc(userId, pageable)
 					.getContent();
 		} else {
+			Long folderId = findFolderIdByPath(userId, folderName);
+
+			if (folderId == null) {
+				return List.of();
+			}
+
 			assets = imageAssetRepository
-					.findByUserIdAndFolderNameOrderByUploadDateDesc(
-							userId, folderName, pageable)
+					.findByUserIdAndFolderIdOrderByUploadDateDesc(
+							userId,
+							folderId,
+							pageable)
 					.getContent();
 		}
 
+		Map<Long, String> folderPathsById = loadFolderPathsById(userId);
+
 		List<ImageAssetView> images = assets.stream()
-				.map(asset -> new ImageAssetView(
-						asset.getImageId(),
-						asset.getFolderName(),
-						asset.getFileName(),
-						asset.getFolderName(),
-						asset.getUploadDate(),
-						supabaseStorageService.getImageUrl(asset.getStoragePath())))
+				.map(asset -> toImageAssetView(asset, folderPathsById))
 				.toList();
 
-		if (folderName == null || folderName.isBlank()) {
+		if (allFolders) {
 			imageAssetCache.putImages(userId, images);
 		} else {
 			imageAssetCache.putFolderImages(userId, folderName, images);
@@ -129,19 +160,36 @@ public class ImageAssetQueryService {
 			String folderName,
 			String keyword) {
 
-		if (keyword != null && !keyword.isBlank()) {
-			return imageAssetRepository.findByUserIdOrderByUploadDateDesc(userId)
-					.stream()
-					.filter(asset -> folderName == null || folderName.isBlank()
-							|| folderName.equals(asset.getFolderName()))
-					.filter(asset -> asset.getFileName() != null
-							&& asset.getFileName().toLowerCase()
-									.contains(keyword.trim().toLowerCase()))
-					.map(this::toImageAssetView)
-					.toList();
+		if (keyword == null || keyword.isBlank()) {
+			return listImages(userId, folderName);
 		}
 
-		return listImages(userId, folderName);
+		boolean allFolders = folderName == null || folderName.isBlank();
+		List<ImageAssetEntity> assets;
+
+		if (allFolders) {
+			assets = imageAssetRepository.findByUserIdOrderByUploadDateDesc(userId);
+		} else {
+			Long folderId = findFolderIdByPath(userId, folderName);
+
+			if (folderId == null) {
+				return List.of();
+			}
+
+			assets = imageAssetRepository
+					.findByUserIdAndFolderIdOrderByUploadDateDesc(
+							userId,
+							folderId);
+		}
+
+		String searchKeyword = keyword.trim().toLowerCase();
+		Map<Long, String> folderPathsById = loadFolderPathsById(userId);
+
+		return assets.stream()
+				.filter(asset -> asset.getFileName() != null
+						&& asset.getFileName().toLowerCase().contains(searchKeyword))
+				.map(asset -> toImageAssetView(asset, folderPathsById))
+				.toList();
 	}
 
 	/**
@@ -161,12 +209,32 @@ public class ImageAssetQueryService {
 	/**
 	 * 画像情報を画面表示用DTOへ変換する。
 	 */
-	private ImageAssetView toImageAssetView(ImageAssetEntity asset) {
+	private ImageAssetView toImageAssetView(
+			ImageAssetEntity asset,
+			Map<Long, String> folderPathsById) {
+
+		String folderPath;
+
+		if (asset.getFolderId() == null) {
+			if (asset.getFolderName() != null && !asset.getFolderName().isBlank()) {
+				throw new IllegalStateException(
+						"folder_idが未設定の画像があります。imageId=" + asset.getImageId());
+			}
+			folderPath = "";
+		} else {
+			folderPath = folderPathsById.get(asset.getFolderId());
+
+			if (folderPath == null) {
+				throw new IllegalStateException(
+						"画像の保存先フォルダが見つかりません。imageId=" + asset.getImageId());
+			}
+		}
+
 		return new ImageAssetView(
 				asset.getImageId(),
-				asset.getFolderName(),
+				folderPath,
 				asset.getFileName(),
-				asset.getFolderName(),
+				folderPath,
 				asset.getUploadDate(),
 				supabaseStorageService.getImageUrl(asset.getStoragePath()));
 	}
@@ -186,14 +254,10 @@ public class ImageAssetQueryService {
 
 		List<ImageAssetEntity> assets = imageAssetRepository.findByUserIdOrderByUploadDateDesc(userId);
 
+		Map<Long, String> folderPathsById = loadFolderPathsById(userId);
+
 		List<ImageAssetView> images = assets.stream()
-				.map(asset -> new ImageAssetView(
-						asset.getImageId(),
-						asset.getFolderName(),
-						asset.getFileName(),
-						asset.getFolderName(),
-						asset.getUploadDate(),
-						supabaseStorageService.getImageUrl(asset.getStoragePath())))
+				.map(asset -> toImageAssetView(asset, folderPathsById))
 				.toList();
 
 		imageAssetCache.putAllImages(userId, images);
@@ -209,44 +273,36 @@ public class ImageAssetQueryService {
 			String folderName,
 			Pageable pageable) {
 
+		boolean allFolders = folderName == null || folderName.isBlank();
 		Page<ImageAssetEntity> page;
 
-		if (folderName == null) {
-
+		if (allFolders) {
 			page = imageAssetRepository
-					.findByUserIdOrderByUploadDateDesc(
-							userId,
-							pageable);
-
+					.findByUserIdOrderByUploadDateDesc(userId, pageable);
 		} else {
+			Long folderId = findFolderIdByPath(userId, folderName);
+
+			if (folderId == null) {
+				return Page.empty(pageable);
+			}
 
 			page = imageAssetRepository
-					.findByUserIdAndFolderNameOrderByUploadDateDesc(
+					.findByUserIdAndFolderIdOrderByUploadDateDesc(
 							userId,
-							folderName,
+							folderId,
 							pageable);
 		}
 
-		return page.map(a -> {
+		Map<Long, String> folderPathsById = loadFolderPathsById(userId);
 
-			String categoryName = a.getFolderName();
-
-			return new ImageAssetView(
-					a.getImageId(),
-					a.getFolderName(),
-					a.getFileName(),
-					categoryName,
-					a.getUploadDate(),
-					supabaseStorageService.getImageUrl(
-							a.getStoragePath()));
-		});
+		return page.map(asset -> toImageAssetView(asset, folderPathsById));
 	}
 
 	/**
-	 * 画像保存先フォルダ一覧を取得する。
-	 *
-	 * image_assetに登録されているfolderNameのみ返す。
-	 */
+	* 画像保存先フォルダ一覧を取得する。
+	*
+	* image_folderに登録されているフォルダを返す。
+	*/
 	public List<ImageCategoryDto> findImageCategories(Long userId) {
 
 		List<ImageCategoryDto> cachedCategories = imageAssetCache.getCategories(userId);
@@ -277,12 +333,12 @@ public class ImageAssetQueryService {
 	}
 
 	/**
-	 * DBから取得したフォルダー名をカテゴリーとフォルダーの
-	 * キャッシュへ保存する。
-	 */
+	* image_folderから取得したパスをカテゴリーとフォルダーの
+	* キャッシュへ保存する。
+	*/
 	private void cacheImageCategoriesAndFolders(Long userId) {
 
-		List<String> folders = imageAssetRepository.findDistinctFolderNamesByUserId(userId);
+		List<String> folders = imageFolderService.findFolderPaths(userId);
 
 		List<ImageCategoryDto> categories = folders.stream()
 				.map(ImageCategoryDto::new)

@@ -34,14 +34,18 @@ public interface ImageAssetRepository extends JpaRepository<ImageAssetEntity, Lo
 			Long userId,
 			Pageable pageable);
 
-	Page<ImageAssetEntity> findByUserIdAndFolderNameOrderByUploadDateDesc(
+	List<ImageAssetEntity> findByUserIdAndFolderIdOrderByUploadDateDesc(
 			Long userId,
-			String folderName,
+			Long folderId);
+
+	Page<ImageAssetEntity> findByUserIdAndFolderIdOrderByUploadDateDesc(
+			Long userId,
+			Long folderId,
 			Pageable pageable);
 
-	List<ImageAssetEntity> findByUserIdAndFolderName(
+	List<ImageAssetEntity> findByUserIdAndFolderIdInOrderByUploadDateDesc(
 			Long userId,
-			String folderName);
+			List<Long> folderIds);
 
 	@Query("SELECT i FROM ImageAssetEntity i "
 			+ "WHERE i.userId = :userId "

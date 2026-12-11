@@ -56,18 +56,11 @@ public class ImageAssetWriteService {
 			String outputFormat,
 			Long userId) throws IOException {
 
-		String resolvedFolderName;
+		String resolvedFolderName = folderName != null && !folderName.isBlank()
+				? normalizeFolderPath(folderName)
+				: "misc";
 
-		if (folderName != null && !folderName.isBlank()) {
-
-			resolvedFolderName = folderName;
-
-		} else {
-
-			resolvedFolderName = "misc";
-		}
-
-		imageFolderService.ensureFolderPath(
+		Long folderId = imageFolderService.ensureFolderPath(
 				userId,
 				resolvedFolderName);
 
@@ -115,6 +108,7 @@ public class ImageAssetWriteService {
 
 		ImageAssetEntity asset = new ImageAssetEntity();
 		asset.setUserId(userId);
+		asset.setFolderId(folderId);
 		asset.setFolderName(resolvedFolderName);
 		asset.setFileName(fileName);
 		asset.setStoragePath(storagePath);
@@ -152,10 +146,14 @@ public class ImageAssetWriteService {
 					"他ユーザーの画像は更新できません");
 		}
 
-		String currentFolderName = asset.getFolderName();
 		String currentFileName = asset.getFileName();
 
 		String newFolderName = normalizeFolderPath(folderName);
+		Long newFolderId = imageFolderService.ensureFolderPath(userId, newFolderName);
+
+		boolean folderChanged = asset.getFolderId() == null
+				? !newFolderName.equals(asset.getFolderName())
+				: !asset.getFolderId().equals(newFolderId);
 
 		String newFileName = fileName;
 
@@ -163,8 +161,6 @@ public class ImageAssetWriteService {
 			throw new IllegalArgumentException(
 					"画像名を指定してください");
 		}
-
-		imageFolderService.ensureFolderPath(userId, newFolderName);
 
 		/*
 		 * 新しい画像ファイルが指定された場合は、
@@ -200,8 +196,7 @@ public class ImageAssetWriteService {
 						uploadFile.toPath(),
 						StandardCopyOption.REPLACE_EXISTING);
 
-				if (!currentFolderName.equals(newFolderName)
-						|| !currentFileName.equals(newFileName)) {
+				if (folderChanged || !currentFileName.equals(newFileName)) {
 
 					String newStoragePath = supabaseFacade.renameImage(
 							asset.getStoragePath(),
@@ -223,8 +218,7 @@ public class ImageAssetWriteService {
 				deleteTemporaryFile(uploadFile, convertedFile);
 			}
 
-		} else if (!currentFolderName.equals(newFolderName)
-				|| !currentFileName.equals(newFileName)) {
+		} else if (folderChanged || !currentFileName.equals(newFileName)) {
 
 			/*
 			 * ファイル差し替えなしで保存先または画像名だけ変更する。
@@ -240,6 +234,7 @@ public class ImageAssetWriteService {
 			asset.setStoragePath(newStoragePath);
 		}
 
+		asset.setFolderId(newFolderId);
 		asset.setUpdateUser(userId);
 
 		imageAssetRepository.save(asset);
@@ -302,9 +297,14 @@ public class ImageAssetWriteService {
 					"移動先を移動元フォルダの配下には指定できません");
 		}
 
-		List<ImageAssetEntity> assets = imageAssetRepository.findByUserIdAndFolderPathTree(
-				userId,
-				oldFolderPath);
+		List<Long> folderIds = imageFolderService.findFolderIdsByPathTree(userId, oldFolderPath);
+
+		List<ImageAssetEntity> assets = folderIds.isEmpty()
+				? List.of()
+				: imageAssetRepository
+						.findByUserIdAndFolderIdInOrderByUploadDateDesc(
+								userId,
+								folderIds);
 
 		if (assets.isEmpty()) {
 			throw new IllegalArgumentException(
@@ -312,7 +312,8 @@ public class ImageAssetWriteService {
 		}
 
 		Map<String, String> movedPaths = supabaseFacade.renameFolder(
-				oldFolderPath, newFolderPath);
+				oldFolderPath,
+				newFolderPath);
 
 		try {
 			for (ImageAssetEntity asset : assets) {
@@ -323,19 +324,28 @@ public class ImageAssetWriteService {
 							"Storage上の画像パスとDB登録情報が一致しません");
 				}
 
-				String relativeFolderPath = asset.getFolderName().substring(oldFolderPath.length());
+				String currentFolderPath = asset.getFolderName();
+				if (currentFolderPath == null
+						|| (!currentFolderPath.equals(oldFolderPath)
+								&& !currentFolderPath.startsWith(oldFolderPath + "/"))) {
+					throw new IllegalStateException(
+							"画像のfolder_idとfolder_nameが一致しません。imageId="
+									+ asset.getImageId());
+				}
+
+				String relativeFolderPath = currentFolderPath.substring(oldFolderPath.length());
 
 				asset.setFolderName(newFolderPath + relativeFolderPath);
 				asset.setStoragePath(newStoragePath);
 				asset.setUpdateUser(userId);
 			}
 
-			imageAssetRepository.saveAll(assets);
 			imageFolderService.moveFolderPath(
 					userId,
 					oldFolderPath,
 					newFolderPath);
 
+			imageAssetRepository.saveAll(assets);
 			imageAssetRepository.flush();
 			imageAssetCache.clear(userId);
 
@@ -372,7 +382,7 @@ public class ImageAssetWriteService {
 			throw new IllegalArgumentException("フォルダパスが不正です");
 		}
 
-		return normalizedPath;
+		return String.join("/", segments);
 	}
 
 	/**

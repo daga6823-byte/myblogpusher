@@ -18,4 +18,9 @@ public interface ImageFolderRepository
 	Optional<ImageFolderEntity> findByUserIdAndFolderPath(
 			Long userId,
 			String folderPath);
+
+	Optional<ImageFolderEntity> findByUserIdAndParentFolderIdAndFolderName(
+			Long userId,
+			Long parentFolderId,
+			String folderName);
 }

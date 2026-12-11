@@ -34,6 +34,9 @@ public class ImageAssetEntity {
 	@Column(name = "work_id")
 	private Long workId;
 
+	@Column(name = "folder_id")
+	private Long folderId;
+
 	@Column(name = "folder_name", nullable = false)
 	private String folderName;
 
