@@ -74,7 +74,7 @@ public class TemplateCssBuilder {
 		appendEachCellCss(css, cells, articleCellMap, articleSpecific);
 
 		if (articleSpecific) {
-		    appendArticleAdjacentTextCss(css, cells, articleCellMap);
+			appendArticleAdjacentTextCss(css, cells, articleCellMap);
 		}
 
 		return css.toString();
@@ -96,6 +96,7 @@ public class TemplateCssBuilder {
 				.append(";");
 		css.append("position:relative;");
 		css.append("width:fit-content;");
+		css.append("padding:8px;");
 		css.append("box-sizing:border-box;");
 		css.append("align-items:stretch;");
 		css.append("background-repeat:no-repeat;");
@@ -108,16 +109,50 @@ public class TemplateCssBuilder {
 				template.getBackgroundColor());
 
 		css.append("}\n");
+
+		css.append(".template-grid .template-cell {");
+		css.append("display:flex;");
+		css.append("align-items:center;");
+		css.append("justify-content:center;");
+		css.append("position:relative;");
+		css.append("z-index:1;");
+		css.append("min-width:0;");
+		css.append("min-height:0;");
+		css.append("padding:1.6px;");
+		css.append("border:none;");
+		css.append("background-color:transparent;");
+		css.append("overflow-wrap:anywhere;");
+		css.append("text-align:center;");
+		css.append("font-size:50px;");
+		css.append("font-weight:normal;");
+		css.append("box-sizing:border-box;");
+		css.append("overflow:hidden;");
+		css.append("}\n");
+
+		css.append(".template-grid .template-grid-row {");
+		css.append("position:relative;");
+		css.append("grid-column:1;");
+		css.append("min-width:0;");
+		css.append("min-height:0;");
+		css.append("height:100%;");
+		css.append("box-sizing:border-box;");
+		css.append("}\n");
+
+		css.append(".template-grid .template-grid-row > .template-cell {");
+		css.append("min-width:0;");
+		css.append("min-height:0;");
+		css.append("box-sizing:border-box;");
+		css.append("}\n");
 	}
 
 	/**
 	 * 行ごとの列幅のCSSを追加する。
 	 */
 	private void appendRowCss(
-	        StringBuilder css,
-	        List<TemplateRowEntity> rows,
-	        List<TemplateColumnEntity> columns,
-	        Set<String> expandableColumns) {
+			StringBuilder css,
+			List<TemplateRowEntity> rows,
+			List<TemplateColumnEntity> columns,
+			Set<String> expandableColumns) {
 
 		Map<Integer, List<TemplateColumnEntity>> columnsByRow = columns.stream().collect(
 				Collectors.groupingBy(
@@ -152,31 +187,30 @@ public class TemplateCssBuilder {
 
 					TemplateColumnEntity column = rowColumns.get(i);
 
-					String columnKey =
-					        rowNumber + ":" + column.getColumnNumber();
+					String columnKey = rowNumber + ":" + column.getColumnNumber();
 
 					String width = TemplateCssUtil.toGridSize(
-					        column.getWidth(),
-					        column.getWidthUnit());
+							column.getWidth(),
+							column.getWidthUnit());
 
 					if (expandableColumns.contains(columnKey)) {
 
-					    String unit = TemplateCssUtil.validUnit(
-					            column.getWidthUnit(),
-					            "px");
+						String unit = TemplateCssUtil.validUnit(
+								column.getWidthUnit(),
+								"px");
 
-					    if ("fr".equalsIgnoreCase(unit)) {
-					        css.append("minmax(max-content,")
-					                .append(width)
-					                .append(")");
-					    } else {
-					        css.append("minmax(")
-					                .append(width)
-					                .append(",max-content)");
-					    }
+						if ("fr".equalsIgnoreCase(unit)) {
+							css.append("minmax(max-content,")
+									.append(width)
+									.append(")");
+						} else {
+							css.append("minmax(")
+									.append(width)
+									.append(",max-content)");
+						}
 
 					} else {
-					    css.append(width);
+						css.append(width);
 					}
 				}
 			}
@@ -197,10 +231,10 @@ public class TemplateCssBuilder {
 	 * セルごとのスタイルを追加する。
 	 */
 	private void appendEachCellCss(
-	        StringBuilder css,
-	        List<TemplateCellEntity> cells,
-	        Map<Long, ArticleTemplateCellEntity> articleCellMap,
-	        boolean articleSpecific) {
+			StringBuilder css,
+			List<TemplateCellEntity> cells,
+			Map<Long, ArticleTemplateCellEntity> articleCellMap,
+			boolean articleSpecific) {
 
 		for (TemplateCellEntity cell : cells) {
 
@@ -244,90 +278,88 @@ public class TemplateCssBuilder {
 			}
 
 			if (articleSpecific
-			        && "VARIABLE".equals(cell.getCellType())) {
+					&& "VARIABLE".equals(cell.getCellType())) {
 
-			    ArticleTemplateCellEntity articleCell =
-			            articleCellMap.get(cell.getCellId());
+				ArticleTemplateCellEntity articleCell = articleCellMap.get(cell.getCellId());
 
-			    if (articleCell != null
-			            && articleCell.getVariableValue() != null
-			            && !articleCell.getVariableValue().isBlank()) {
+				if (articleCell != null
+						&& articleCell.getVariableValue() != null
+						&& !articleCell.getVariableValue().isBlank()) {
 
-			    	css.append("min-width:max-content;");
+					css.append("min-width:max-content;");
 
-			    	String variableValue = articleCell.getVariableValue();
+					String variableValue = articleCell.getVariableValue();
 
-			    	if (variableValue.contains("\n") || variableValue.contains("\r")) {
-			    	    // 変数値に改行がある場合は改行を反映する。
-			    	    css.append("white-space:pre-line;");
-			    	} else {
-			    	    // 通常の1行表示は従来どおり。
-			    	    css.append("white-space:nowrap;");
-			    	}
+					if (variableValue.contains("\n") || variableValue.contains("\r")) {
+						// 変数値に改行がある場合は改行を反映する。
+						css.append("white-space:pre-line;");
+					} else {
+						// 通常の1行表示は従来どおり。
+						css.append("white-space:nowrap;");
+					}
 
-			    	css.append("overflow:visible;");
-			    	css.append("overflow-wrap:normal;");
-			    }
+					css.append("overflow:visible;");
+					css.append("overflow-wrap:normal;");
+				}
 			}
 			css.append("}\n");
 
 			appendCellImageCss(css, cell);
 		}
 	}
-	
+
 	/**
 	 * 記事表示時、変数セルと直後の文字セルを連続して表示する。
 	 */
 	private void appendArticleAdjacentTextCss(
-	        StringBuilder css,
-	        List<TemplateCellEntity> cells,
-	        Map<Long, ArticleTemplateCellEntity> articleCellMap) {
+			StringBuilder css,
+			List<TemplateCellEntity> cells,
+			Map<Long, ArticleTemplateCellEntity> articleCellMap) {
 
-	    for (TemplateCellEntity variableCell : cells) {
+		for (TemplateCellEntity variableCell : cells) {
 
-	        if (!"VARIABLE".equals(variableCell.getCellType())) {
-	            continue;
-	        }
+			if (!"VARIABLE".equals(variableCell.getCellType())) {
+				continue;
+			}
 
-	        ArticleTemplateCellEntity articleCell =
-	                articleCellMap.get(variableCell.getCellId());
+			ArticleTemplateCellEntity articleCell = articleCellMap.get(variableCell.getCellId());
 
-	        if (articleCell == null
-	                || articleCell.getVariableValue() == null
-	                || articleCell.getVariableValue().isBlank()) {
-	            continue;
-	        }
+			if (articleCell == null
+					|| articleCell.getVariableValue() == null
+					|| articleCell.getVariableValue().isBlank()) {
+				continue;
+			}
 
-	        int nextColumn = variableCell.getColumnNumber()
-	                + (variableCell.getColumnSpan() != null
-	                        ? variableCell.getColumnSpan()
-	                        : 1);
+			int nextColumn = variableCell.getColumnNumber()
+					+ (variableCell.getColumnSpan() != null
+							? variableCell.getColumnSpan()
+							: 1);
 
-	        for (TemplateCellEntity nextCell : cells) {
+			for (TemplateCellEntity nextCell : cells) {
 
-	            if (!"TEXT".equals(nextCell.getCellType())
-	                    || !variableCell.getRowNumber().equals(nextCell.getRowNumber())
-	                    || nextCell.getColumnNumber() != nextColumn) {
-	                continue;
-	            }
+				if (!"TEXT".equals(nextCell.getCellType())
+						|| !variableCell.getRowNumber().equals(nextCell.getRowNumber())
+						|| nextCell.getColumnNumber() != nextColumn) {
+					continue;
+				}
 
-	            // 変数セルの右余白をなくす
-	            css.append(".template-grid .template-cell[data-cell-id=\"")
-	                    .append(variableCell.getCellId())
-	                    .append("\"] {");
-	            css.append("padding-right:0;");
-	            css.append("}\n");
+				// 変数セルの右余白をなくす
+				css.append(".template-grid .template-cell[data-cell-id=\"")
+						.append(variableCell.getCellId())
+						.append("\"] {");
+				css.append("padding-right:0;");
+				css.append("}\n");
 
-	            // 直後の文字セルの左余白をなくす
-	            css.append(".template-grid .template-cell[data-cell-id=\"")
-	                    .append(nextCell.getCellId())
-	                    .append("\"] {");
-	            css.append("padding-left:0;");
-	            css.append("}\n");
+				// 直後の文字セルの左余白をなくす
+				css.append(".template-grid .template-cell[data-cell-id=\"")
+						.append(nextCell.getCellId())
+						.append("\"] {");
+				css.append("padding-left:0;");
+				css.append("}\n");
 
-	            break;
-	        }
-	    }
+				break;
+			}
+		}
 	}
 
 	/**
@@ -473,42 +505,41 @@ public class TemplateCssBuilder {
 
 		return sizes.toString();
 	}
-	
+
 	/**
 	 * 記事固有の値によって拡張が必要な列を取得する。
 	 */
 	private Set<String> getExpandableColumns(
-	        List<TemplateCellEntity> cells,
-	        Map<Long, ArticleTemplateCellEntity> articleCellMap) {
+			List<TemplateCellEntity> cells,
+			Map<Long, ArticleTemplateCellEntity> articleCellMap) {
 
-	    Set<String> result = new HashSet<>();
+		Set<String> result = new HashSet<>();
 
-	    for (TemplateCellEntity cell : cells) {
+		for (TemplateCellEntity cell : cells) {
 
-	        if (!"VARIABLE".equals(cell.getCellType())) {
-	            continue;
-	        }
+			if (!"VARIABLE".equals(cell.getCellType())) {
+				continue;
+			}
 
-	        ArticleTemplateCellEntity articleCell =
-	                articleCellMap.get(cell.getCellId());
+			ArticleTemplateCellEntity articleCell = articleCellMap.get(cell.getCellId());
 
-	        if (articleCell == null
-	                || articleCell.getVariableValue() == null
-	                || articleCell.getVariableValue().isBlank()) {
-	            continue;
-	        }
+			if (articleCell == null
+					|| articleCell.getVariableValue() == null
+					|| articleCell.getVariableValue().isBlank()) {
+				continue;
+			}
 
-	        int start = cell.getColumnNumber();
-	        int span = cell.getColumnSpan() != null
-	                ? cell.getColumnSpan()
-	                : 1;
+			int start = cell.getColumnNumber();
+			int span = cell.getColumnSpan() != null
+					? cell.getColumnSpan()
+					: 1;
 
-	        for (int i = 0; i < span; i++) {
-	            result.add(
-	                    cell.getRowNumber() + ":" + (start + i));
-	        }
-	    }
+			for (int i = 0; i < span; i++) {
+				result.add(
+						cell.getRowNumber() + ":" + (start + i));
+			}
+		}
 
-	    return result;
+		return result;
 	}
 }
