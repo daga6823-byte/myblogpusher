@@ -155,12 +155,7 @@ public class ImageAssetWriteService {
 		String currentFolderName = asset.getFolderName();
 		String currentFileName = asset.getFileName();
 
-		String newFolderName = folderName;
-
-		if (newFolderName == null || newFolderName.isBlank()) {
-			throw new IllegalArgumentException(
-					"保存先フォルダを指定してください");
-		}
+		String newFolderName = normalizeFolderPath(folderName);
 
 		String newFileName = fileName;
 
@@ -168,6 +163,8 @@ public class ImageAssetWriteService {
 			throw new IllegalArgumentException(
 					"画像名を指定してください");
 		}
+
+		imageFolderService.ensureFolderPath(userId, newFolderName);
 
 		/*
 		 * 新しい画像ファイルが指定された場合は、
@@ -359,12 +356,11 @@ public class ImageAssetWriteService {
 			throw new IllegalArgumentException("フォルダパスを指定してください");
 		}
 
-		String normalizedPath = folderPath.trim();
+		String normalizedPath = folderPath.trim().replace('\\', '/');
 
 		if (normalizedPath.length() > 255
 				|| normalizedPath.startsWith("/")
-				|| normalizedPath.endsWith("/")
-				|| normalizedPath.contains("\\")) {
+				|| normalizedPath.endsWith("/")) {
 			throw new IllegalArgumentException("フォルダパスが不正です");
 		}
 

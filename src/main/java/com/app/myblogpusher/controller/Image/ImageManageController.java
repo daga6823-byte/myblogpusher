@@ -22,8 +22,10 @@ import org.springframework.web.bind.annotation.ResponseBody;
 
 import com.app.myblogpusher.dto.ImageAssetView;
 import com.app.myblogpusher.entity.UserMaster;
+import com.app.myblogpusher.service.ApplicationErrorLogService;
 import com.app.myblogpusher.service.Facade.ImageAssetFacadeService;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
 @Controller
@@ -31,6 +33,9 @@ public class ImageManageController {
 
 	@Autowired
 	private ImageAssetFacadeService imageAssetFacadeService;
+
+	@Autowired
+	private ApplicationErrorLogService applicationErrorLogService;
 
 	/**
 	 * 登録済み画像一覧表示
@@ -101,6 +106,7 @@ public class ImageManageController {
 			@RequestParam String folderName,
 			@RequestParam String fileName,
 			@RequestParam(required = false) org.springframework.web.multipart.MultipartFile file,
+			HttpServletRequest request,
 			HttpSession session) {
 
 		UserMaster loginUser = (UserMaster) session.getAttribute("loginUser");
@@ -118,7 +124,7 @@ public class ImageManageController {
 
 		} catch (Exception e) {
 
-			e.printStackTrace();
+			applicationErrorLogService.record(e, request);
 
 			return Map.of(
 					"result", "error",
