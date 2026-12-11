@@ -709,7 +709,9 @@ function updateArticleColumnWidths(templateElement, columns) {
 		}
 
 		cell.style.minWidth = "max-content";
-		cell.style.whiteSpace = "nowrap";
+		cell.style.whiteSpace = /[\r\n]/.test(value)
+			? "pre-line"
+			: "nowrap";
 		cell.style.overflow = "visible";
 		cell.style.overflowWrap = "normal";
 	});
