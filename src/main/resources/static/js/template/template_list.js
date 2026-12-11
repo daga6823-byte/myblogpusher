@@ -29,6 +29,7 @@ document.addEventListener("DOMContentLoaded", () => {
 		button.addEventListener("click", async () => {
 
 			const originalName = button.dataset.name;
+			const originalKey = button.dataset.key;
 
 			const newTemplateName = prompt(
 				"複製後のテンプレート名を入力してください。",
@@ -44,12 +45,31 @@ document.addEventListener("DOMContentLoaded", () => {
 				return;
 			}
 
+			const newTemplateKey = prompt(
+				"複製後のテンプレート識別キーを入力してください。",
+				originalKey ? `${originalKey}-copy` : ""
+			);
+
+			if (newTemplateKey === null) {
+				return;
+			}
+
+			if (!newTemplateKey.trim()) {
+				alert("テンプレート識別キーを入力してください。");
+				return;
+			}
+
 			try {
 
 				button.disabled = true;
 
 				const formData = new URLSearchParams();
 				formData.set("templateName", newTemplateName.trim());
+				formData.set("templateKey", newTemplateKey.trim());
+				formData.set(
+					"templateDescription",
+					button.dataset.description || ""
+				);
 
 				const response = await fetch(
 					`/template/api/${button.dataset.id}/duplicate`,
