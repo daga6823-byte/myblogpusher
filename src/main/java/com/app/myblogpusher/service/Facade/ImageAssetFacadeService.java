@@ -27,6 +27,7 @@ import com.app.myblogpusher.entity.ImageAssetEntity;
 import com.app.myblogpusher.service.Image.ImageAssetImportService;
 import com.app.myblogpusher.service.Image.ImageAssetQueryService;
 import com.app.myblogpusher.service.Image.ImageAssetWriteService;
+import com.app.myblogpusher.service.Image.ImageFolderService;
 
 @Service
 public class ImageAssetFacadeService {
@@ -39,6 +40,9 @@ public class ImageAssetFacadeService {
 
 	@Autowired
 	private ImageAssetImportService imageAssetImportService;
+
+	@Autowired
+	private ImageFolderService imageFolderService;
 
 	/**
 	 * 画像をアップロードし、image_assetに記録する。
@@ -181,8 +185,16 @@ public class ImageAssetFacadeService {
 	public List<String> findImageFolders(
 			Long userId) {
 
-		return imageAssetQueryService.findImageFolders(
-				userId);
+		return imageFolderService.findFolderPaths(userId);
+	}
+
+	public void createFolder(
+			Long userId,
+			String folderPath) {
+
+		imageFolderService.ensureFolderPath(
+				userId,
+				folderPath);
 	}
 
 	public void renameFolder(

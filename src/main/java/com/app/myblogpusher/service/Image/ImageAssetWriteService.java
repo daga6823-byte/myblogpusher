@@ -40,6 +40,9 @@ public class ImageAssetWriteService {
 	@Autowired
 	private ImageAssetCache imageAssetCache;
 
+	@Autowired
+	private ImageFolderService imageFolderService;
+
 	/**
 	 * 画像をアップロードし、image_assetに記録する。
 	 *
@@ -61,6 +64,10 @@ public class ImageAssetWriteService {
 
 			resolvedFolderName = "misc";
 		}
+
+		imageFolderService.ensureFolderPath(
+				userId,
+				resolvedFolderName);
 
 		String originalName = file.getOriginalFilename();
 

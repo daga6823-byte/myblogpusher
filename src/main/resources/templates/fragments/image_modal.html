@@ -24,23 +24,11 @@
 			<!-- 画像アップロードエリア -->
 			<div style="border: 1px solid #ddd; padding: 12px; border-radius: 4px; margin-bottom: 16px;">
 
-				<label for="imageFolderName">
-					保存先フォルダ
+				<label for="imageFolderPathInput">
+					保存先フォルダパス
 				</label>
 
-				<select id="imageFolderSelect">
-					<option value="">選択してください</option>
-
-					<option th:each="folder : ${imageFolders}" th:value="${folder}" th:text="${folder}">
-					</option>
-
-					<option value="__new__">
-						＋ 新しいフォルダを追加
-					</option>
-				</select>
-
-				<input type="text" id="newImageFolderName" placeholder="新しいフォルダ名を入力" style="display:none;">
-
+				<input type="text" id="imageFolderPathInput" maxlength="255" placeholder="例: 親フォルダ/子フォルダ/">
 
 				<label for="imageFileInput">
 					画像ファイル
@@ -70,26 +58,29 @@
 			</div>
 
 
-			<!-- 画像カテゴリー選択 -->
-			<div style="margin-bottom: 8px;">
+			<div id="imageFolderBrowser" style="margin-bottom: 12px;">
+				<h3>画像フォルダ</h3>
 
-				<label>
-					カテゴリー
+				<div id="imageFolderBreadcrumb" aria-label="現在のフォルダ階層">
+				</div>
 
-					<select id="imageCategorySelect">
+				<div id="imageFolderChildren">
+				</div>
+			</div>
 
-						<option value="">
-							すべて
-						</option>
-
-						<option th:each="category : ${imageCategories}" th:value="${category.folderName}"
-							th:text="${category.folderName}">
-						</option>
-
-					</select>
-
+			<div id="imageFolderCreateArea" style="margin-bottom: 12px;">
+				<label for="newImageFolderPath">
+					空フォルダのパス
 				</label>
 
+				<input type="text" id="newImageFolderPath" maxlength="255" placeholder="例: 親フォルダ/子フォルダ/">
+
+				<button type="button" id="createImageFolderButton" class="btn-back">
+					フォルダ作成
+				</button>
+
+				<span id="folderCreateStatus" style="margin-left:8px; font-size:13px;">
+				</span>
 			</div>
 
 			<!-- 画像検索・ソート -->

@@ -3,6 +3,7 @@
  */
 
 package com.app.myblogpusher.controller.Image;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,7 @@ import com.app.myblogpusher.entity.UserMaster;
 import com.app.myblogpusher.service.Facade.ImageAssetFacadeService;
 
 import jakarta.servlet.http.HttpSession;
+
 @Controller
 public class ImageManageController {
 
@@ -140,10 +142,10 @@ public class ImageManageController {
 	}
 
 	/**
-	 * 保存先フォルダ一覧取得
-	 *
-	 * image_assetに登録済みのfolderNameのみ返す。
-	 */
+	* 保存先フォルダ一覧を取得する。
+	*
+	* 空フォルダを含む、ユーザーのフォルダパス一覧を返す。
+	*/
 	@GetMapping("/image/folders")
 	@ResponseBody
 	public List<String> folders(HttpSession session) {
@@ -152,9 +154,33 @@ public class ImageManageController {
 
 		return imageAssetFacadeService.findImageFolders(
 				loginUser.getUserId());
-
 	}
-	
+
+	/**
+	 * 空フォルダを含むフォルダパスを作成する。
+	 */
+	@PostMapping("/image/folder/create")
+	@ResponseBody
+	public Map<String, Object> createFolder(
+			@RequestParam String folderPath,
+			HttpSession session) {
+
+		UserMaster loginUser = (UserMaster) session.getAttribute("loginUser");
+
+		try {
+			imageAssetFacadeService.createFolder(
+					loginUser.getUserId(),
+					folderPath);
+
+			return Map.of("result", "ok");
+
+		} catch (IllegalArgumentException e) {
+			return Map.of(
+					"result", "error",
+					"message", e.getMessage());
+		}
+	}
+
 	/**
 	 * 画像ID一覧から画像URL一覧を取得する。
 	 *
@@ -164,25 +190,25 @@ public class ImageManageController {
 	@PostMapping("/image/urls")
 	@ResponseBody
 	public Map<Long, String> getImageUrls(
-	        @RequestBody List<Long> imageIds,
-	        HttpSession session) {
+			@RequestBody List<Long> imageIds,
+			HttpSession session) {
 
-	    UserMaster loginUser = (UserMaster) session.getAttribute("loginUser");
-	    Long userId = loginUser.getUserId();
+		UserMaster loginUser = (UserMaster) session.getAttribute("loginUser");
+		Long userId = loginUser.getUserId();
 
-	    Map<Long, String> imageUrls = new HashMap<>();
+		Map<Long, String> imageUrls = new HashMap<>();
 
-	    for (Long imageId : imageIds) {
-	        if (imageId == null) {
-	            continue;
-	        }
+		for (Long imageId : imageIds) {
+			if (imageId == null) {
+				continue;
+			}
 
-	        imageUrls.put(
-	                imageId,
-	                imageAssetFacadeService.getImageUrl(userId, imageId));
-	    }
+			imageUrls.put(
+					imageId,
+					imageAssetFacadeService.getImageUrl(userId, imageId));
+		}
 
-	    return imageUrls;
+		return imageUrls;
 	}
 
 	@PostMapping("/image/folder/rename")
