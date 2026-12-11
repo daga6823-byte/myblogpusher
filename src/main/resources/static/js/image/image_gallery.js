@@ -27,6 +27,7 @@ export function openImageSelector(onSelect) {
 	}
 
 	modal.style.display = "block";
+	loadImageFolders();
 	loadImageList();
 }
 
@@ -380,20 +381,34 @@ if (imageButton) {
 	);
 }
 
-// カテゴリー filter change
-document.getElementById('imageCategorySelect')
-	.addEventListener(
-		'change',
-		function() {
+const imageFolderBrowser =
+	document.getElementById('imageFolderBrowser');
+
+if (imageFolderBrowser) {
+	imageFolderBrowser.addEventListener(
+		'click',
+		function(event) {
+			if (!(event.target instanceof Element)) {
+				return;
+			}
+
+			const folderButton =
+				event.target.closest('button[data-folder-path]');
+
+			if (!(folderButton instanceof HTMLButtonElement)) {
+				return;
+			}
 
 			imageState.folderName =
-				this.value || null;
+				folderButton.dataset.folderPath || null;
 
 			imageState.page = 0;
 
+			loadImageFolders();
 			loadImageList();
 		}
 	);
+}
 
 // ファイル名検索
 document.getElementById('imageSearchInput')

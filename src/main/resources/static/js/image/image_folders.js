@@ -1,173 +1,244 @@
 /**
  * image_folders.js
  *
- * カテゴリー別のデフォルト画像フォルダ取得、
- * 画像カテゴリー一覧・保存先フォルダ一覧の取得を担当する。
+ * 画像モーダルのフォルダ階層表示と作成を担当する。
  */
 
 import { imageState } from './image_state.js';
 
-// デフォルトフォルダ名を取得
-export function loadDefaultFolderName() {
+let folderPaths = [];
+let folderLoadPromise = null;
 
-	const categorySelect = document.getElementById('categorySelect');
+// 記事カテゴリーに対応する既定フォルダを取得する。
+export function loadDefaultFolderName() {
+	const categorySelect =
+		document.getElementById('categorySelect');
 
 	if (!categorySelect || !categorySelect.value) {
 		return;
 	}
 
-	fetch('/article/images/default-folder?categoryId=' + categorySelect.value)
-		.then(res => res.json())
+	fetch('/article/images/default-folder?categoryId='
+		+ encodeURIComponent(categorySelect.value))
+		.then(response => {
+			if (!response.ok) {
+				throw new Error('既定フォルダを取得できませんでした。');
+			}
+
+			return response.json();
+		})
 		.then(data => {
+			const folderPathInput =
+				document.getElementById('imageFolderPathInput');
 
-			const folderSelect =
-				document.getElementById('imageFolderSelect');
-
-			if (folderSelect && data.folderName) {
-				folderSelect.value = data.folderName;
+			if (folderPathInput && data.folderName) {
+				folderPathInput.value = data.folderName;
 			}
 		})
-		.catch(err => {
+		.catch(error => {
 			console.error(
 				'画像デフォルトフォルダの取得に失敗しました',
-				err);
+				error);
 		});
 }
 
-// 画像カテゴリー一覧を取得
+// 既存呼び出しとの互換性を保ち、階層フォルダ一覧を読み込む。
 export function loadImageCategories() {
+	return loadImageFolders();
+}
 
-	const select =
-		document.getElementById('imageCategorySelect');
+// フォルダパス一覧を取得して階層表示を更新する。
+export function loadImageFolders() {
+	const breadcrumb =
+		document.getElementById('imageFolderBreadcrumb');
+	const children =
+		document.getElementById('imageFolderChildren');
 
-	if (!select) {
+	if (!breadcrumb || !children) {
+		return Promise.resolve();
+	}
+
+	if (folderLoadPromise) {
+		return folderLoadPromise;
+	}
+
+	folderLoadPromise = fetch('/image/folders')
+		.then(response => {
+			if (!response.ok) {
+				throw new Error('フォルダ一覧を取得できませんでした。');
+			}
+
+			return response.json();
+		})
+		.then(folders => {
+			if (!Array.isArray(folders)
+				|| folders.some(folder => typeof folder !== 'string')) {
+				throw new Error('フォルダ一覧の形式が不正です。');
+			}
+
+			folderPaths = [...new Set(folders)]
+				.sort((a, b) => a.localeCompare(b, 'ja'));
+
+			renderFolderBrowser(breadcrumb, children);
+		})
+		.catch(error => {
+			console.error('フォルダ一覧の取得に失敗しました', error);
+			breadcrumb.replaceChildren();
+			children.textContent =
+				'フォルダ一覧を読み込めませんでした。';
+		})
+		.finally(() => {
+			folderLoadPromise = null;
+		});
+
+	return folderLoadPromise;
+}
+
+function renderFolderBrowser(breadcrumb, children) {
+	const currentPath = imageState.folderName || '';
+
+	breadcrumb.replaceChildren();
+
+	const breadcrumbItems = [{ name: 'すべて', path: '' }];
+	let path = '';
+
+	for (const segment of currentPath.split('/').filter(Boolean)) {
+		path = path ? `${path}/${segment}` : segment;
+		breadcrumbItems.push({ name: segment, path });
+	}
+
+	breadcrumbItems.forEach((item, index) => {
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.dataset.folderPath = item.path;
+		button.textContent = item.name;
+
+		if (index === breadcrumbItems.length - 1) {
+			button.setAttribute('aria-current', 'location');
+		}
+
+		breadcrumb.appendChild(button);
+
+		if (index < breadcrumbItems.length - 1) {
+			breadcrumb.appendChild(
+				document.createTextNode(' / ')
+			);
+		}
+	});
+
+	children.replaceChildren();
+
+	const prefix = currentPath ? `${currentPath}/` : '';
+	const childNames = new Set();
+
+	for (const folderPath of folderPaths) {
+		if (folderPath === currentPath
+			|| !folderPath.startsWith(prefix)) {
+			continue;
+		}
+
+		const remainingPath = folderPath.substring(prefix.length);
+		const childName = remainingPath.split('/')[0];
+
+		if (childName) {
+			childNames.add(childName);
+		}
+	}
+
+	const sortedChildNames = [...childNames]
+		.sort((a, b) => a.localeCompare(b, 'ja'));
+
+	if (sortedChildNames.length === 0) {
+		children.textContent = '子フォルダはありません。';
 		return;
 	}
 
-	fetch('/image/categories')
-		.then(res => res.json())
-		.then(categories => {
+	for (const childName of sortedChildNames) {
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.dataset.folderPath = prefix + childName;
+		button.textContent = childName;
+		children.appendChild(button);
+	}
+}
 
-			const currentValue =
-				imageState.folderName;
+function getCsrfToken() {
+	const cookie = document.cookie
+		.split(';')
+		.map(value => value.trim())
+		.find(value => value.startsWith('XSRF-TOKEN='));
 
-			select.innerHTML = '';
+	return cookie
+		? decodeURIComponent(cookie.substring('XSRF-TOKEN='.length))
+		: null;
+}
 
-			const all =
-				document.createElement('option');
+const createFolderButton =
+	document.getElementById('createImageFolderButton');
 
-			all.value = '';
-			all.textContent = 'すべて';
+if (createFolderButton) {
+	createFolderButton.addEventListener('click', async () => {
+		const input =
+			document.getElementById('newImageFolderPath');
+		const status =
+			document.getElementById('folderCreateStatus');
+		const folderPath = input?.value.trim();
 
-			select.appendChild(all);
+		if (!folderPath) {
+			if (status) {
+				status.textContent = 'フォルダパスを入力してください。';
+			}
+			return;
+		}
 
-			categories.forEach(category => {
+		const csrfToken = getCsrfToken();
 
-				const option =
-					document.createElement('option');
+		if (!csrfToken) {
+			if (status) {
+				status.textContent =
+					'CSRFトークンを取得できませんでした。';
+			}
+			return;
+		}
 
-				option.value =
-					category.folderName;
+		createFolderButton.disabled = true;
 
-				option.textContent =
-					category.folderName;
-
-				select.appendChild(option);
+		try {
+			const response = await fetch('/image/folder/create', {
+				method: 'POST',
+				headers: {
+					'Content-Type':
+						'application/x-www-form-urlencoded',
+					'X-CSRF-TOKEN': csrfToken
+				},
+				body: new URLSearchParams({ folderPath })
 			});
 
-			if (currentValue) {
+			const result = await response.json();
 
-				select.value =
-					currentValue;
+			if (!response.ok || result.result !== 'ok') {
+				throw new Error(
+					result.message || 'フォルダを作成できませんでした。'
+				);
 			}
-		});
-}
 
-// 画像保存先フォルダ一覧を取得
-export function loadImageFolders() {
+			input.value = '';
 
-	const select =
-		document.getElementById('imageFolderSelect');
-
-	if (!select) {
-		return;
-	}
-
-	fetch('/image/folders')
-		.then(res => res.json())
-		.then(folders => {
-
-			const currentValue =
-				select.value;
-
-			select.innerHTML = '';
-
-			const none =
-				document.createElement('option');
-
-			none.value = '';
-			none.textContent =
-				'選択してください';
-
-			select.appendChild(none);
-
-			folders
-				.sort((a, b) => a.localeCompare(b, 'ja'))
-				.forEach(folder => {
-
-					const option =
-						document.createElement('option');
-
-					option.value = folder;
-
-					option.textContent = folder;
-
-					select.appendChild(option);
-
-				});
-
-			const newOption =
-				document.createElement('option');
-
-			newOption.value = '__new__';
-			newOption.textContent =
-				'＋ 新しいフォルダを追加';
-
-			select.appendChild(newOption);
-
-			if (currentValue
-				&& currentValue !== '__new__') {
-
-				select.value =
-					currentValue;
+			if (status) {
+				status.textContent = 'フォルダを作成しました。';
 			}
-		});
-}
 
-// 新しいフォルダ名入力欄の表示切り替え
-const imageFolderSelect =
-	document.getElementById('imageFolderSelect');
+			await loadImageFolders();
+		} catch (error) {
+			console.error(error);
 
-const newImageFolderName =
-	document.getElementById('newImageFolderName');
-
-if (imageFolderSelect) {
-
-	imageFolderSelect.addEventListener(
-		'change',
-		function() {
-
-			if (this.value === '__new__') {
-
-				newImageFolderName.style.display =
-					'block';
-
-			} else {
-
-				newImageFolderName.style.display =
-					'none';
-
-				newImageFolderName.value = '';
+			if (status) {
+				status.textContent = error instanceof Error
+					? error.message
+					: 'フォルダを作成できませんでした。';
 			}
-		});
+		} finally {
+			createFolderButton.disabled = false;
+		}
+	});
 }

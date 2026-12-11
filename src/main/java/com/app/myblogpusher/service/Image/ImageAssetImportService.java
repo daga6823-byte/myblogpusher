@@ -30,6 +30,9 @@ public class ImageAssetImportService {
 	@Autowired
 	private SupabaseStorageService supabaseStorageService;
 
+	@Autowired
+	private ImageFolderService imageFolderService;
+
 	/**
 	 * Supabase Storage上の実ファイルを走査し、
 	 * まだimage_assetに登録されていない画像をDBへインポートする。
@@ -39,9 +42,9 @@ public class ImageAssetImportService {
 		List<String> allPaths = supabaseStorageService.listAllFilePaths();
 
 		Set<String> existingPaths = imageAssetRepository
-		        .findByUserIdOrderByUploadDateDesc(userId).stream()
-		        .map(ImageAssetEntity::getStoragePath)
-		        .collect(Collectors.toSet());
+				.findByUserIdOrderByUploadDateDesc(userId).stream()
+				.map(ImageAssetEntity::getStoragePath)
+				.collect(Collectors.toSet());
 
 		int importedCount = 0;
 
@@ -60,6 +63,12 @@ public class ImageAssetImportService {
 			String fileName = lastSlash >= 0
 					? path.substring(lastSlash + 1)
 					: path;
+
+			if (!folderName.isBlank()) {
+				imageFolderService.ensureFolderPath(
+						userId,
+						folderName);
+			}
 
 			ImageAssetEntity asset = new ImageAssetEntity();
 			asset.setUserId(userId);

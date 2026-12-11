@@ -5,7 +5,7 @@
  */
 
 import { imageState } from './image_state.js';
-import { loadImageFolders, loadImageCategories } from './image_folders.js';
+import { loadImageFolders } from './image_folders.js';
 import { loadImageList } from './image_gallery.js';
 
 document.getElementById('imageUploadButton').addEventListener(
@@ -15,24 +15,19 @@ document.getElementById('imageUploadButton').addEventListener(
 		const fileInput =
 			document.getElementById('imageFileInput');
 
-		let folderName = '';
+		const status =
+			document.getElementById('imageUploadStatus');
 
-		const folderSelect =
-			document.getElementById('imageFolderSelect');
+		const folderPathInput =
+			document.getElementById('imageFolderPathInput');
 
-		const newFolderInput =
-			document.getElementById('newImageFolderName');
-
-		if (newFolderInput.value.trim()) {
-
-			folderName =
-				newFolderInput.value.trim();
-
-		} else {
-
-			folderName =
-				folderSelect.value;
+		if (!folderPathInput) {
+			status.textContent = '保存先フォルダ欄を取得できませんでした';
+			return;
 		}
+
+		const folderName =
+			folderPathInput.value.trim();
 
 		// 編集画面のカテゴリー選択がある場合だけ取得する。
 		const categorySelect =
@@ -40,9 +35,6 @@ document.getElementById('imageUploadButton').addEventListener(
 
 		const categoryId =
 			categorySelect ? categorySelect.value : '';
-
-		const status =
-			document.getElementById('imageUploadStatus');
 
 		if (!fileInput.files.length) {
 
@@ -117,10 +109,9 @@ document.getElementById('imageUploadButton').addEventListener(
 						? `${successCount}枚の画像をアップロードしました`
 						: `${successCount}枚成功、${failureCount}枚失敗しました`;
 
-					imageState.folderName = folderName || null;
+					imageState.folderName = folderName || 'misc';
 					imageState.page = 0;
 					loadImageFolders();
-					loadImageCategories();
 					loadImageList();
 
 				} else {

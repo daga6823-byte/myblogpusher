@@ -147,17 +147,28 @@ public class ImageAssetController {
 						"fileName", file.getOriginalFilename(),
 						"message", message));
 
-			} catch (IOException e) {
-				logger.error(
-						"画像アップロードに失敗しました。fileName={}",
-						file.getOriginalFilename(),
-						e);
+			            } catch (IllegalArgumentException e) {
+                logger.warn(
+                        "画像アップロードの入力が不正です。fileName={}, message={}",
+                        file.getOriginalFilename(),
+                        e.getMessage());
 
-				results.add(Map.of(
-						"result", "error",
-						"fileName", file.getOriginalFilename(),
-						"message", "アップロードに失敗しました"));
-			}
+                results.add(Map.of(
+                        "result", "error",
+                        "fileName", file.getOriginalFilename(),
+                        "message", e.getMessage()));
+
+            } catch (IOException e) {
+                logger.error(
+                        "画像アップロードに失敗しました。fileName={}",
+                        file.getOriginalFilename(),
+                        e);
+
+                results.add(Map.of(
+                        "result", "error",
+                        "fileName", file.getOriginalFilename(),
+                        "message", "アップロードに失敗しました"));
+            }
 		}
 
 		long successCount = results.stream()
