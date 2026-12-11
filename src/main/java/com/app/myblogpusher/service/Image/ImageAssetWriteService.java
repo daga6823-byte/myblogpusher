@@ -8,6 +8,7 @@
  * 画像情報の参照処理はImageAssetQueryServiceが担当する。
  */
 package com.app.myblogpusher.service.Image;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -47,6 +48,7 @@ public class ImageAssetWriteService {
 	public ImageAssetEntity uploadAndRegister(
 			MultipartFile file,
 			String folderName,
+			String outputFormat,
 			Long userId) throws IOException {
 
 		String resolvedFolderName;
@@ -66,21 +68,24 @@ public class ImageAssetWriteService {
 			throw new IOException("ファイル名が取得できません");
 		}
 
-		String fileName = originalName;
-
-		if (originalName.toLowerCase().endsWith(".heic")) {
-			fileName = originalName.substring(
-					0,
-					originalName.lastIndexOf('.'))
-					+ ".webp";
-		}
-
 		File convertedFile = null;
 		File uploadFile = null;
+		String fileName;
 		String storagePath;
 
 		try {
-			convertedFile = imageConvertService.convert(file);
+			convertedFile = imageConvertService.convert(file, outputFormat);
+
+			String convertedName = convertedFile.getName();
+			int originalExtensionIndex = originalName.lastIndexOf('.');
+			int convertedExtensionIndex = convertedName.lastIndexOf('.');
+
+			if (originalExtensionIndex < 0 || convertedExtensionIndex < 0) {
+				throw new IOException("画像ファイルの拡張子を取得できません");
+			}
+
+			fileName = originalName.substring(0, originalExtensionIndex)
+					+ convertedName.substring(convertedExtensionIndex);
 
 			uploadFile = new File(
 					convertedFile.getParent(),

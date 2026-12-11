@@ -50,11 +50,21 @@ document.getElementById('imageUploadButton').addEventListener(
 			return;
 		}
 
+		const outputFormatSelect =
+			document.getElementById('imageOutputFormat');
+
+		if (!outputFormatSelect) {
+			status.textContent = '変換後の形式を取得できませんでした';
+			return;
+		}
+
 		const formData = new FormData();
 
 		for (const file of fileInput.files) {
 			formData.append('files', file);
 		}
+
+		formData.append('outputFormat', outputFormatSelect.value);
 
 		if (categoryId && categoryId !== '__new__') {
 

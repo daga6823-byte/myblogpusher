@@ -48,6 +48,16 @@
 
 				<input type="file" id="imageFileInput" accept="image/*" multiple>
 
+				<label for="imageOutputFormat">
+					変換後の形式
+				</label>
+
+				<select id="imageOutputFormat">
+					<option value="original">元の形式（HEICはWebP）</option>
+					<option value="webp">WebP</option>
+					<option value="jpeg">JPEG</option>
+					<option value="png">PNG</option>
+				</select>
 
 				<button type="button" id="imageUploadButton" class="btn-back">
 					アップロード

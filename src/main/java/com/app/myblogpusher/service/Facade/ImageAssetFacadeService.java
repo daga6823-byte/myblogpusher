@@ -46,11 +46,13 @@ public class ImageAssetFacadeService {
 	public ImageAssetEntity uploadAndRegister(
 			MultipartFile file,
 			String folderName,
+			String outputFormat,
 			Long userId) throws IOException {
 
 		return imageAssetWriteService.uploadAndRegister(
 				file,
 				folderName,
+				outputFormat,
 				userId);
 	}
 
@@ -65,7 +67,7 @@ public class ImageAssetFacadeService {
 				userId,
 				folderName);
 	}
-	
+
 	/**
 	 * ファイル名で絞り込んだ画像一覧を取得する。
 	 */
@@ -111,21 +113,21 @@ public class ImageAssetFacadeService {
 	 */
 	public String getImageUrl(Long userId, Long imageId) {
 
-	    return imageAssetQueryService.getImageUrl(
-	            userId,
-	            imageId);
+		return imageAssetQueryService.getImageUrl(
+				userId,
+				imageId);
 	}
 
 	/**
 	 * 画像を削除する。
 	 */
 	public void deleteImage(
-	        Long imageId,
-	        Long userId) {
+			Long imageId,
+			Long userId) {
 
-	    imageAssetWriteService.deleteImage(
-	            imageId,
-	            userId);
+		imageAssetWriteService.deleteImage(
+				imageId,
+				userId);
 	}
 
 	/**
@@ -139,14 +141,14 @@ public class ImageAssetFacadeService {
 				userId,
 				folderName);
 	}
-	
+
 	/**
 	 * 画像一覧画面用に、ユーザーの全画像を取得する。
 	 *
 	 * 全件取得とキャッシュ管理はImageAssetQueryServiceに委譲する。
 	 */
 	public List<ImageAssetView> listAllImages(Long userId) {
-	    return imageAssetQueryService.listAllImages(userId);
+		return imageAssetQueryService.listAllImages(userId);
 	}
 
 	/**

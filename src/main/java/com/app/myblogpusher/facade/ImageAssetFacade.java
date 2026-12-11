@@ -36,14 +36,14 @@ public class ImageAssetFacade {
 	@Autowired
 	private ImageAssetImportService imageAssetImportService;
 
-	public ImageAssetEntity uploadAndRegister(
-			MultipartFile file,
-			String folderName,
-			Long userId) throws IOException {
+	    public ImageAssetEntity uploadAndRegister(
+            MultipartFile file,
+            String folderName,
+            Long userId) throws IOException {
 
-		return imageAssetWriteService.uploadAndRegister(
-				file, folderName, userId);
-	}
+        return imageAssetWriteService.uploadAndRegister(
+                file, folderName, "original", userId);
+    }
 
 	public List<String> listImageUrls(
 			Long userId,

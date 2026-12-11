@@ -11,6 +11,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
@@ -29,6 +30,12 @@ public class ImageConvertService {
 	 * 外部プロセスには時間・メモリ・ディスクの制限を設定する。
 	 */
 	public File convert(MultipartFile file) throws IOException {
+		return convert(file, "original");
+	}
+
+	public File convert(
+			MultipartFile file,
+			String outputFormat) throws IOException {
 
 		String originalName = file.getOriginalFilename();
 
@@ -37,6 +44,15 @@ public class ImageConvertService {
 		}
 
 		String extension = getExtension(originalName);
+
+		String normalizedOutputFormat = outputFormat == null
+				? ""
+				: outputFormat.trim().toLowerCase(Locale.ROOT);
+
+		if (!List.of("original", "webp", "jpeg", "png")
+				.contains(normalizedOutputFormat)) {
+			throw new IOException("許可されていない出力形式です");
+		}
 
 		if (!List.of("jpg", "jpeg", "png", "gif", "webp", "heic")
 				.contains(extension)) {
@@ -143,23 +159,65 @@ public class ImageConvertService {
 				throw new IOException("画像サイズが上限を超えています");
 			}
 
-			// HEIC以外は検証済みの元ファイルを返す。
-			if (!extension.equals("heic")) {
+			String targetFormat;
+			String targetExtension;
+
+			if ("original".equals(normalizedOutputFormat)) {
+				if (!"HEIC".equals(format)) {
+					File validatedFile = input;
+					input = null;
+					return validatedFile;
+				}
+
+				targetFormat = "WEBP";
+				targetExtension = "webp";
+			} else if ("webp".equals(normalizedOutputFormat)) {
+				targetFormat = "WEBP";
+				targetExtension = "webp";
+			} else if ("jpeg".equals(normalizedOutputFormat)) {
+				targetFormat = "JPEG";
+				targetExtension = "jpg";
+			} else {
+				targetFormat = "PNG";
+				targetExtension = "png";
+			}
+
+			if (targetFormat.equals(format)) {
 				File validatedFile = input;
 				input = null;
 				return validatedFile;
 			}
 
-			output = Files.createTempFile("convert_", ".webp").toFile();
+			output = Files.createTempFile(
+					"convert_",
+					"." + targetExtension).toFile();
 
-			ProcessBuilder convertBuilder = new ProcessBuilder(
+			List<String> convertCommand = new ArrayList<>(List.of(
 					"magick",
 					"-limit", "time", "10",
 					"-limit", "memory", "128MiB",
 					"-limit", "map", "256MiB",
-					"-limit", "disk", "512MiB",
-					input.getAbsolutePath(),
-					output.getAbsolutePath());
+					"-limit", "disk", "512MiB"));
+
+			boolean jpegOutput = "JPEG".equals(targetFormat);
+
+			if (jpegOutput) {
+				convertCommand.add("-background");
+				convertCommand.add("white");
+			}
+
+			convertCommand.add(input.getAbsolutePath());
+
+			if (jpegOutput) {
+				convertCommand.add("-alpha");
+				convertCommand.add("remove");
+				convertCommand.add("-alpha");
+				convertCommand.add("off");
+			}
+
+			convertCommand.add(output.getAbsolutePath());
+
+			ProcessBuilder convertBuilder = new ProcessBuilder(convertCommand);
 
 			convertBuilder.redirectError(ProcessBuilder.Redirect.DISCARD);
 

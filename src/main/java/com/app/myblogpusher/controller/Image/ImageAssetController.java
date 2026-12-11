@@ -8,6 +8,7 @@
  */
 
 package com.app.myblogpusher.controller.Image;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,9 +41,8 @@ public class ImageAssetController {
 
 	@Autowired
 	private ImageUploadRateLimitService imageUploadRateLimitService;
-	
-	private static final Logger logger =
-	        LoggerFactory.getLogger(ImageAssetController.class);
+
+	private static final Logger logger = LoggerFactory.getLogger(ImageAssetController.class);
 
 	/**
 	 * DBに記録された画像一覧をJSONで返す
@@ -53,16 +53,16 @@ public class ImageAssetController {
 	@GetMapping("/article/images")
 	@ResponseBody
 	public List<ImageAssetView> getImages(
-	        @RequestParam(required = false) String folderName,
-	        @RequestParam(required = false) String keyword,
-	        HttpSession session) {
+			@RequestParam(required = false) String folderName,
+			@RequestParam(required = false) String keyword,
+			HttpSession session) {
 
-	    UserMaster loginUser = (UserMaster) session.getAttribute("loginUser");
+		UserMaster loginUser = (UserMaster) session.getAttribute("loginUser");
 
-	    return imageAssetFacadeService.listImages(
-	            loginUser.getUserId(),
-	            folderName,
-	            keyword);
+		return imageAssetFacadeService.listImages(
+				loginUser.getUserId(),
+				folderName,
+				keyword);
 	}
 
 	/**
@@ -88,6 +88,7 @@ public class ImageAssetController {
 	public Map<String, Object> upload(
 			@RequestParam("files") List<MultipartFile> files,
 			@RequestParam(required = false) String folderName,
+			@RequestParam(defaultValue = "original") String outputFormat,
 			HttpSession session) {
 
 		UserMaster loginUser = (UserMaster) session.getAttribute("loginUser");
@@ -120,7 +121,7 @@ public class ImageAssetController {
 
 			try {
 				ImageAssetEntity asset = imageAssetFacadeService.uploadAndRegister(
-						file, folderName, userId);
+						file, folderName, outputFormat, userId);
 
 				results.add(Map.of(
 						"result", "ok",
@@ -129,22 +130,22 @@ public class ImageAssetController {
 
 			} catch (HttpClientErrorException e) {
 
-			    String responseBody = e.getResponseBodyAsString();
+				String responseBody = e.getResponseBodyAsString();
 
-			    logger.warn(
-			            "画像アップロードに失敗しました。fileName={}, status={}, response={}",
-			            file.getOriginalFilename(),
-			            e.getStatusCode(),
-			            responseBody);
+				logger.warn(
+						"画像アップロードに失敗しました。fileName={}, status={}, response={}",
+						file.getOriginalFilename(),
+						e.getStatusCode(),
+						responseBody);
 
-			    String message = responseBody.toLowerCase().contains("duplicate")
-			            ? "同じフォルダに同名の画像が既に存在します"
-			            : "画像のアップロードに失敗しました";
+				String message = responseBody.toLowerCase().contains("duplicate")
+						? "同じフォルダに同名の画像が既に存在します"
+						: "画像のアップロードに失敗しました";
 
-			    results.add(Map.of(
-			            "result", "error",
-			            "fileName", file.getOriginalFilename(),
-			            "message", message));
+				results.add(Map.of(
+						"result", "error",
+						"fileName", file.getOriginalFilename(),
+						"message", message));
 
 			} catch (IOException e) {
 				logger.error(
