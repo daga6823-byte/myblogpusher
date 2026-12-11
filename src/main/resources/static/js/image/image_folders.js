@@ -224,6 +224,18 @@ if (createFolderButton) {
 
 			input.value = '';
 
+			imageState.folderName = folderPath;
+			imageState.page = 0;
+
+			const uploadFolderInput =
+				document.getElementById('imageFolderPathInput');
+
+			if (uploadFolderInput instanceof HTMLInputElement) {
+				uploadFolderInput.value = folderPath;
+			}
+
+			input.value = '';
+
 			if (status) {
 				status.textContent = 'フォルダを作成しました。';
 			}

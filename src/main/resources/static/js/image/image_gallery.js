@@ -404,6 +404,13 @@ if (imageFolderBrowser) {
 
 			imageState.page = 0;
 
+			const uploadFolderInput =
+				document.getElementById('imageFolderPathInput');
+
+			if (uploadFolderInput instanceof HTMLInputElement) {
+				uploadFolderInput.value = imageState.folderName || '';
+			}
+
 			loadImageFolders();
 			loadImageList();
 		}

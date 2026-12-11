@@ -217,14 +217,18 @@ renameFolderButton.addEventListener('click', async function() {
 		return;
 	}
 
-	const trimmedFolderName = newFolderName.trim();
+	const normalizedFolderPath =
+		newFolderName.trim().replace(/\\/g, '/');
 
-	if (!trimmedFolderName || trimmedFolderName === oldFolderName) {
-		return;
-	}
+	const pathSegments = normalizedFolderPath.split('/');
 
-	if (trimmedFolderName.includes('/')) {
-		alert('フォルダ名に / は使用できません。');
+	if (
+		normalizedFolderPath.length > 255
+		|| normalizedFolderPath === oldFolderName
+		|| pathSegments.some(segment =>
+			!segment || segment === '.' || segment === '..')
+	) {
+		alert('有効なフォルダパスを入力してください。');
 		return;
 	}
 
@@ -237,10 +241,26 @@ renameFolderButton.addEventListener('click', async function() {
 	renameFolderButton.disabled = true;
 
 	try {
+		const csrfCookie = document.cookie
+			.split(';')
+			.map(cookie => cookie.trim())
+			.find(cookie => cookie.startsWith('XSRF-TOKEN='));
+
+		const csrfToken = csrfCookie
+			? decodeURIComponent(
+				csrfCookie.substring('XSRF-TOKEN='.length)
+			)
+			: null;
+
+		if (!csrfToken) {
+			throw new Error('CSRFトークンを取得できませんでした。');
+		}
+
 		const response = await fetch('/image/folder/rename', {
 			method: 'POST',
 			headers: {
-				'Content-Type': 'application/x-www-form-urlencoded'
+				'Content-Type': 'application/x-www-form-urlencoded',
+				'X-CSRF-TOKEN': csrfToken
 			},
 			body: new URLSearchParams({
 				oldFolderName: oldFolderName,
