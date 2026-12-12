@@ -175,9 +175,14 @@ function createResizeHandle(
 		handle.style.width = `${templateState.grid.offsetWidth}px`;
 	}
 
-	handle.addEventListener("pointerdown", event => {
-		startGridResize(event, updateGridResizeHandlePositions);
-	});
+	    handle.addEventListener("pointerdown", event => {
+        console.log(
+            "resize pointerdown",
+            handle.dataset.resizeType,
+            handle.dataset.resizeIndex
+        );
+        startGridResize(event, updateGridResizeHandlePositions);
+    });
 
 	templateState.grid.appendChild(handle);
 
