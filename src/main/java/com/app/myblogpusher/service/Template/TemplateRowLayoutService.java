@@ -15,8 +15,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.app.myblogpusher.entity.Template.TemplateCellEntity;
+import com.app.myblogpusher.entity.Template.TemplateColumnEntity;
 import com.app.myblogpusher.entity.Template.TemplateRowEntity;
 import com.app.myblogpusher.repository.Template.TemplateCellRepository;
+import com.app.myblogpusher.repository.Template.TemplateColumnRepository;
 import com.app.myblogpusher.repository.Template.TemplateRowRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -28,6 +30,7 @@ public class TemplateRowLayoutService {
 
 	private final TemplateRowRepository templateRowRepository;
 	private final TemplateCellRepository templateCellRepository;
+	private final TemplateColumnRepository templateColumnRepository;
 
 	/**
 	 * テンプレートの行情報を取得する。
@@ -147,6 +150,27 @@ public class TemplateRowLayoutService {
 			}
 		}
 
+		List<TemplateColumnEntity> columnsToDelete = templateColumnRepository
+				.findByTemplateIdAndRowNumberOrderByColumnNumberAsc(
+						templateId, rowNumber);
+
+		templateColumnRepository.deleteAll(columnsToDelete);
+		templateColumnRepository.flush();
+
+		List<TemplateColumnEntity> columnsToShift = templateColumnRepository
+				.findByTemplateIdOrderByRowNumberAscColumnNumberAsc(templateId)
+				.stream()
+				.filter(column -> column.getRowNumber() > rowNumber)
+				.sorted(Comparator.comparingInt(TemplateColumnEntity::getRowNumber)
+						.thenComparingInt(TemplateColumnEntity::getColumnNumber)
+						.reversed())
+				.toList();
+
+		for (TemplateColumnEntity column : columnsToShift) {
+			column.setRowNumber(column.getRowNumber() - 1);
+			templateColumnRepository.saveAndFlush(column);
+		}
+
 		templateRowRepository.deleteByTemplateIdAndRowNumber(
 				templateId, rowNumber);
 
@@ -189,39 +213,78 @@ public class TemplateRowLayoutService {
 			templateRowRepository.saveAndFlush(row);
 		}
 
+		// 列定義も行番号を後方へ移動する。
+		List<TemplateColumnEntity> columnsToShift = templateColumnRepository
+				.findByTemplateIdOrderByRowNumberAscColumnNumberAsc(templateId)
+				.stream()
+				.filter(column -> column.getRowNumber() >= rowNumber)
+				.sorted(Comparator.comparingInt(
+						TemplateColumnEntity::getRowNumber).reversed())
+				.toList();
+
+		for (TemplateColumnEntity column : columnsToShift) {
+			column.setRowNumber(column.getRowNumber() + 1);
+			templateColumnRepository.saveAndFlush(column);
+		}
+
 		// セルの配置と結合範囲を調整する。
 		List<TemplateCellEntity> cells = templateCellRepository
 				.findByTemplateIdOrderByRowNumberAscColumnNumberAsc(templateId);
 
-		// 移動先との一意制約の衝突を防ぐため、後方のセルから更新する
 		cells.sort(
 				Comparator.comparingInt(TemplateCellEntity::getRowNumber)
 						.thenComparingInt(TemplateCellEntity::getColumnNumber)
 						.reversed());
 
 		for (TemplateCellEntity cell : cells) {
-
 			int startRow = cell.getRowNumber();
 			int endRow = startRow + cell.getRowSpan() - 1;
 
 			if (startRow >= rowNumber) {
-
 				cell.setRowNumber(startRow + 1);
 				templateCellRepository.saveAndFlush(cell);
-
 			} else if (endRow >= rowNumber) {
-
 				cell.setRowSpan(cell.getRowSpan() + 1);
 				templateCellRepository.saveAndFlush(cell);
 			}
 		}
 
-		// 新しい行を登録する。
+		// 挿入位置の直前の行を基準に列構成を複製する。
+		int sourceRowNumber = rowNumber == 1 ? 2 : rowNumber - 1;
+		List<TemplateColumnEntity> sourceColumns = templateColumnRepository
+				.findByTemplateIdAndRowNumberOrderByColumnNumberAsc(
+						templateId, sourceRowNumber);
+
+		if (sourceColumns.isEmpty()) {
+			throw new IllegalStateException("複製元の列が見つかりません。");
+		}
+
 		TemplateRowEntity newRow = new TemplateRowEntity();
 		newRow.setTemplateId(templateId);
 		newRow.setRowNumber(rowNumber);
 		newRow.setHeightUnit("auto");
+		newRow = templateRowRepository.save(newRow);
 
-		return templateRowRepository.save(newRow);
+		// 複製した列構成に空セルを作り、新しい行を選択できるようにする。
+		for (TemplateColumnEntity sourceColumn : sourceColumns) {
+			TemplateColumnEntity newColumn = new TemplateColumnEntity();
+			newColumn.setTemplateId(templateId);
+			newColumn.setRowNumber(rowNumber);
+			newColumn.setColumnNumber(sourceColumn.getColumnNumber());
+			newColumn.setWidth(sourceColumn.getWidth());
+			newColumn.setWidthUnit(sourceColumn.getWidthUnit());
+			templateColumnRepository.save(newColumn);
+
+			TemplateCellEntity emptyCell = new TemplateCellEntity();
+			emptyCell.setTemplateId(templateId);
+			emptyCell.setRowNumber(rowNumber);
+			emptyCell.setColumnNumber(sourceColumn.getColumnNumber());
+			emptyCell.setRowSpan(1);
+			emptyCell.setColumnSpan(1);
+			emptyCell.setCellType("EMPTY");
+			templateCellRepository.save(emptyCell);
+		}
+
+		return newRow;
 	}
 }

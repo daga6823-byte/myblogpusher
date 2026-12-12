@@ -3,22 +3,28 @@
  *
  * グリッドの行・列の追加と削除を担当する。
  *
- * 追加は最後の行・列へ、削除は選択セルが属する行・列へ行う。
+  * 行は選択セルの下（未選択時は末尾）、列は選択セルが属する行の末尾へ追加する。
+ * 削除は選択セルが属する行・列を対象とする。
  * 処理後は callLayoutApi の第3引数(true)により画面を再読み込みする。
  */
 import { templateState } from "../template_state.js";
 import { callLayoutApi } from "../template_api.js";
 
 /**
- * 最後の行に新しい行を追加する。
+ * 選択セルの下に行を挿入する。未選択時は末尾に追加する。
  */
 export async function addRow() {
+	const selectedCell = templateState.selectedCell;
+	const rowNumber = selectedCell
+		? Number(selectedCell.dataset.row)
+		+ Number(selectedCell.dataset.rowSpan ?? 1)
+		+ 1
+		: templateState.rowCount + 1;
+
 	try {
 		await callLayoutApi(
 			"/template/api/layout/row/insert",
-			{
-				rowNumber: templateState.rowCount + 1
-			},
+			{ rowNumber },
 			true
 		);
 	} catch (error) {
