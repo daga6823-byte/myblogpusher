@@ -248,6 +248,10 @@ public class PublishPreviewService {
 		Parser parser = Parser.builder().build();
 		HtmlRenderer renderer = HtmlRenderer.builder().build();
 
-		return renderer.render(parser.parse(body));
+		String renderedHtml = renderer.render(parser.parse(body));
+
+		return org.jsoup.Jsoup.clean(
+				renderedHtml,
+				org.jsoup.safety.Safelist.relaxed());
 	}
 }

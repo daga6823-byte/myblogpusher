@@ -46,10 +46,10 @@ public class ImageAssetWriteService {
 	private ImageFolderService imageFolderService;
 
 	/**
-	 * 画像をアップロードし、image_assetに記録する。
-	 *
-	 * folderNameが未指定の場合はmiscフォルダを使用する。
-	 */
+	* 画像をアップロードし、image_assetに記録する。
+	*
+	* folderNameが未指定の場合はmiscフォルダを使用する。
+	*/
 	public ImageAssetEntity uploadAndRegister(
 			MultipartFile file,
 			String folderName,
@@ -66,11 +66,16 @@ public class ImageAssetWriteService {
 
 		String originalName = file.getOriginalFilename();
 
-		if (originalName == null) {
+		if (originalName == null || originalName.isBlank()) {
 			throw new IOException("ファイル名が取得できません");
 		}
 
+		String originalBaseName = originalName.replace('\\', '/');
+		originalBaseName = originalBaseName.substring(
+				originalBaseName.lastIndexOf('/') + 1);
+
 		File convertedFile = null;
+		File uploadDirectory = null;
 		File uploadFile = null;
 		String fileName;
 		String storagePath;
@@ -79,19 +84,19 @@ public class ImageAssetWriteService {
 			convertedFile = imageConvertService.convert(file, outputFormat);
 
 			String convertedName = convertedFile.getName();
-			int originalExtensionIndex = originalName.lastIndexOf('.');
+			int originalExtensionIndex = originalBaseName.lastIndexOf('.');
 			int convertedExtensionIndex = convertedName.lastIndexOf('.');
 
-			if (originalExtensionIndex < 0 || convertedExtensionIndex < 0) {
+			if (originalExtensionIndex <= 0 || convertedExtensionIndex < 0) {
 				throw new IOException("画像ファイルの拡張子を取得できません");
 			}
 
-			fileName = originalName.substring(0, originalExtensionIndex)
-					+ convertedName.substring(convertedExtensionIndex);
+			fileName = validateStorageFileName(
+					originalBaseName.substring(0, originalExtensionIndex)
+							+ convertedName.substring(convertedExtensionIndex));
 
-			uploadFile = new File(
-					convertedFile.getParent(),
-					fileName);
+			uploadDirectory = Files.createTempDirectory("myblogpusher-upload-").toFile();
+			uploadFile = new File(uploadDirectory, fileName);
 
 			Files.copy(
 					convertedFile.toPath(),
@@ -103,7 +108,7 @@ public class ImageAssetWriteService {
 					resolvedFolderName);
 
 		} finally {
-			deleteTemporaryFile(uploadFile, convertedFile);
+			deleteTemporaryFile(uploadFile, convertedFile, uploadDirectory);
 		}
 
 		ImageAssetEntity asset = new ImageAssetEntity();
@@ -118,8 +123,6 @@ public class ImageAssetWriteService {
 		asset.setCreateDate(LocalDateTime.now());
 
 		imageAssetRepository.save(asset);
-
-		// 画像情報が変更されたため、次回表示時に最新情報を取得する。
 		imageAssetCache.clear(userId);
 
 		return asset;
@@ -140,37 +143,26 @@ public class ImageAssetWriteService {
 		ImageAssetEntity asset = imageAssetRepository.findById(imageId)
 				.orElseThrow();
 
-		// 他ユーザーの画像を更新できないようにする。
 		if (!asset.getUserId().equals(userId)) {
 			throw new IllegalStateException(
 					"他ユーザーの画像は更新できません");
 		}
 
 		String currentFileName = asset.getFileName();
-
 		String newFolderName = normalizeFolderPath(folderName);
-		Long newFolderId = imageFolderService.ensureFolderPath(userId, newFolderName);
+		Long newFolderId = imageFolderService.ensureFolderPath(
+				userId,
+				newFolderName);
 
 		boolean folderChanged = asset.getFolderId() == null
 				? !newFolderName.equals(asset.getFolderName())
 				: !asset.getFolderId().equals(newFolderId);
 
-		String newFileName = fileName;
-
-		if (newFileName == null || newFileName.isBlank()) {
-			throw new IllegalArgumentException(
-					"画像名を指定してください");
-		}
-
-		/*
-		 * 新しい画像ファイルが指定された場合は、
-		 * 入力された画像名をStorage上のファイル名として使用する。
-		 *
-		 * HEICの場合はアップロード時と同じくWebPへ変換する。
-		 */
+		String newFileName = validateStorageFileName(fileName);
 
 		if (file != null && !file.isEmpty()) {
 			File convertedFile = imageConvertService.convert(file);
+			File uploadDirectory = null;
 			File uploadFile = null;
 
 			try {
@@ -181,15 +173,18 @@ public class ImageAssetWriteService {
 				}
 
 				if (originalName.toLowerCase().endsWith(".heic")) {
-					newFileName = newFileName.substring(
-							0,
-							newFileName.lastIndexOf('.'))
-							+ ".webp";
+					int extensionIndex = newFileName.lastIndexOf('.');
+
+					if (extensionIndex <= 0) {
+						throw new IllegalArgumentException(
+								"画像名に拡張子を指定してください");
+					}
+
+					newFileName = newFileName.substring(0, extensionIndex) + ".webp";
 				}
 
-				uploadFile = new File(
-						convertedFile.getParent(),
-						newFileName);
+				uploadDirectory = Files.createTempDirectory("myblogpusher-upload-").toFile();
+				uploadFile = new File(uploadDirectory, newFileName);
 
 				Files.copy(
 						convertedFile.toPath(),
@@ -197,7 +192,6 @@ public class ImageAssetWriteService {
 						StandardCopyOption.REPLACE_EXISTING);
 
 				if (folderChanged || !currentFileName.equals(newFileName)) {
-
 					String newStoragePath = supabaseFacade.renameImage(
 							asset.getStoragePath(),
 							newFolderName,
@@ -207,7 +201,6 @@ public class ImageAssetWriteService {
 					asset.setFolderName(newFolderName);
 					asset.setFileName(newFileName);
 					asset.setStoragePath(newStoragePath);
-
 				} else {
 					supabaseFacade.replaceImage(
 							asset.getStoragePath(),
@@ -215,14 +208,10 @@ public class ImageAssetWriteService {
 				}
 
 			} finally {
-				deleteTemporaryFile(uploadFile, convertedFile);
+				deleteTemporaryFile(uploadFile, convertedFile, uploadDirectory);
 			}
 
 		} else if (folderChanged || !currentFileName.equals(newFileName)) {
-
-			/*
-			 * ファイル差し替えなしで保存先または画像名だけ変更する。
-			 */
 			String newStoragePath = supabaseFacade.renameImage(
 					asset.getStoragePath(),
 					newFolderName,
@@ -238,10 +227,23 @@ public class ImageAssetWriteService {
 		asset.setUpdateUser(userId);
 
 		imageAssetRepository.save(asset);
-
-		// 画像変更により一覧・フォルダ情報が変わるため、
-		// 次回表示時に最新情報を取得する。
 		imageAssetCache.clear(userId);
+	}
+
+	private String validateStorageFileName(String fileName) {
+		if (fileName == null
+				|| fileName.isBlank()
+				|| fileName.length() > 255
+				|| ".".equals(fileName)
+				|| "..".equals(fileName)
+				|| fileName.contains("/")
+				|| fileName.contains("\\")
+				|| fileName.contains(":")
+				|| fileName.chars().anyMatch(Character::isISOControl)) {
+			throw new IllegalArgumentException("画像名が不正です");
+		}
+
+		return fileName;
 	}
 
 	/**

@@ -8,7 +8,6 @@
  * 記事の移動はHugoArticleMoveService、
  * Hugoパスの生成はHugoArticlePathServiceへ委譲する。
  */
-
 package com.app.myblogpusher.service.Facade;
 
 import java.io.IOException;
@@ -37,13 +36,9 @@ import lombok.RequiredArgsConstructor;
 public class HugoFacadeService {
 
 	private final HugoCategoryIndexService hugoCategoryIndexService;
-
 	private final HugoTemplateApplyService hugoTemplateApplyService;
-
 	private final HugoTemplateCssWriter hugoTemplateCssWriter;
-
 	private final HugoArticleMoveService hugoArticleMoveService;
-
 	private final HugoArticlePathService hugoArticlePathService;
 
 	/**
@@ -60,6 +55,11 @@ public class HugoFacadeService {
 			throws IOException, GitAPIException {
 
 		String categoryPath = article.getHugoPath();
+		validateRelativeHugoPath(categoryPath);
+		validateSlug(slug);
+
+		String hugoPath = categoryPath + "/" + slug;
+		Path contentPath = resolveContentPath(repoPath, hugoPath);
 
 		hugoCategoryIndexService.createCategoryIndexesRecursively(
 				git,
@@ -67,24 +67,14 @@ public class HugoFacadeService {
 				categoryPath,
 				article.getUserId());
 
-		String hugoPath = article.getHugoPath() + "/" + slug;
-
-		Path contentPath = Paths.get(
-				repoPath,
-				"content",
-				hugoPath + ".md");
-
-		contentPath.getParent().toFile().mkdirs();
+		Files.createDirectories(contentPath.getParent());
 
 		String content = article.getContent();
 		Map<String, String> rendered = null;
 		String cssPath = null;
 
 		if (article.getTemplateId() != null) {
-
-			HugoTemplateApplyService.TemplateApplyResult result = hugoTemplateApplyService.apply(
-					article,
-					content,
+			HugoTemplateApplyService.TemplateApplyResult result = hugoTemplateApplyService.apply(article, content,
 					workId);
 
 			content = result.content();
@@ -103,12 +93,10 @@ public class HugoFacadeService {
 					cssPath);
 		}
 
-		// 記事Markdownを保存する。
 		Files.write(
 				contentPath,
 				content.getBytes(StandardCharsets.UTF_8));
 
-		// 記事Markdownと記事専用CSSをまとめてGitに追加する。
 		git.add()
 				.addFilepattern(".")
 				.call();
@@ -117,23 +105,18 @@ public class HugoFacadeService {
 	}
 
 	/**
-	 * 記事のHugoパスを生成する
-	 *
-	 * 例：
-	 * movie/batman/gadget/grapple-gun
+	 * 記事のHugoパスを生成する。
 	 */
 	public String buildArticlePath(
 			Long categoryGroupId,
 			String slug) {
 
+		validateSlug(slug);
 		return hugoArticlePathService.buildArticlePath(categoryGroupId, slug);
 	}
 
 	/**
 	 * 既存記事のHugoファイルを新しいカテゴリー経路へ移動する。
-	 *
-	 * 移動元はArticleに保存されたフルパス、
-	 * 移動先はカテゴリー経路とslugを結合したフルパスを受け取る。
 	 */
 	public void moveArticle(
 			Git git,
@@ -142,6 +125,66 @@ public class HugoFacadeService {
 			String newHugoPath)
 			throws IOException, GitAPIException {
 
-		hugoArticleMoveService.moveArticle(git, repoPath, oldHugoPath, newHugoPath);
+		validateContentPath(repoPath, oldHugoPath);
+		validateContentPath(repoPath, newHugoPath);
+
+		hugoArticleMoveService.moveArticle(
+				git,
+				repoPath,
+				oldHugoPath,
+				newHugoPath);
+	}
+
+	private Path resolveContentPath(String repoPath, String hugoPath) {
+		validateRelativeHugoPath(hugoPath);
+
+		Path contentRoot = Paths.get(repoPath, "content")
+				.toAbsolutePath()
+				.normalize();
+
+		Path contentPath = contentRoot
+				.resolve(hugoPath + ".md")
+				.normalize();
+
+		if (!contentPath.startsWith(contentRoot)) {
+			throw new IllegalArgumentException(
+					"記事パスはcontentディレクトリ内に指定してください。");
+		}
+
+		return contentPath;
+	}
+
+	private void validateContentPath(String repoPath, String hugoPath) {
+		resolveContentPath(repoPath, hugoPath);
+	}
+
+	private void validateSlug(String slug) {
+		if (slug == null
+				|| slug.isBlank()
+				|| slug.contains("/")
+				|| slug.contains("\\")) {
+			throw new IllegalArgumentException("記事slugが不正です。");
+		}
+
+		validateRelativeHugoPath(slug);
+	}
+
+	private void validateRelativeHugoPath(String hugoPath) {
+		if (hugoPath == null
+				|| hugoPath.isBlank()
+				|| hugoPath.startsWith("/")
+				|| hugoPath.contains("\\")
+				|| hugoPath.contains(":")
+				|| hugoPath.chars().anyMatch(Character::isISOControl)) {
+			throw new IllegalArgumentException("記事パスが不正です。");
+		}
+
+		for (String segment : hugoPath.split("/", -1)) {
+			if (segment.isBlank()
+					|| ".".equals(segment)
+					|| "..".equals(segment)) {
+				throw new IllegalArgumentException("記事パスが不正です。");
+			}
+		}
 	}
 }
