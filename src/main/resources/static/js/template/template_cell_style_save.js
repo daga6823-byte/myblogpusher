@@ -9,6 +9,8 @@ import { templateState } from "./template_state.js";
 import { callLayoutApi } from "./template_api.js";
 import { TEXT_ALIGN_TO_JUSTIFY } from "./template_color_utils.js";
 
+const PREVIEW_SCALE = 5;
+
 /**
  * 装飾項目の値をセルの見た目に反映する。
  */
@@ -36,11 +38,9 @@ function applyStyleToCell(cell, property, value) {
 			break;
 
 		case "fontSize":
-
 			cell.style.fontSize = value === null
 				? ""
-				: `${value}px`;
-
+				: `${value * PREVIEW_SCALE}px`;
 			break;
 
 		case "fontWeight":

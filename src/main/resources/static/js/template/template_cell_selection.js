@@ -1,8 +1,8 @@
 /**
  * テンプレートセルの選択管理を担当する。
  *
- * 通常クリックによる単一選択と、
- * Ctrl / Commandクリックによる複数選択を管理する。
+ * マウス操作では2クリックによる矩形選択を、
+ * タッチ操作ではタップによる個別の追加・解除を管理する。
  *
  * 選択セルの装飾値、行高・列幅、セル内容を編集欄へ反映する。
  *
@@ -127,71 +127,79 @@ function restoreSelectedCellContent(cell) {
  *
  * @param {HTMLElement} cell 選択対象セル
  */
-export function selectCell(cell) {
+export function selectCell(cell, event = null) {
 
 	if (!cell || !templateState.grid) {
 		return;
 	}
+
+	const isTouchInput = event?.pointerType === "touch"
+		|| (event?.pointerType == null
+			&& navigator.maxTouchPoints > 0
+			&& event?.detail > 0);
 
 	// 既存の選択装飾を解除する。
 	templateState.grid
 		.querySelectorAll(".template-cell.selected")
 		.forEach(selected => selected.classList.remove("selected"));
 
-	// 1回目のクリック：開始セルを指定する。
-	if (!selectionStartCell) {
+	if (isTouchInput) {
+		selectionStartCell = null;
 
+		const selectedIndex = templateState.selectedCells.indexOf(cell);
+
+		if (selectedIndex >= 0) {
+			templateState.selectedCells =
+				templateState.selectedCells.filter(selected => selected !== cell);
+		} else {
+			templateState.selectedCells = [
+				...templateState.selectedCells,
+				cell
+			];
+		}
+	} else if (!selectionStartCell) {
 		selectionStartCell = cell;
-
 		templateState.selectedCells = [cell];
-
 	} else {
-
-		// 開始セルと終了セルの座標を取得する。
 		const startRow = Number(selectionStartCell.dataset.row);
 		const startColumn = Number(selectionStartCell.dataset.column);
-
 		const endRow = Number(cell.dataset.row);
 		const endColumn = Number(cell.dataset.column);
 
 		const minRow = Math.min(startRow, endRow);
 		const maxRow = Math.max(startRow, endRow);
-
 		const minColumn = Math.min(startColumn, endColumn);
 		const maxColumn = Math.max(startColumn, endColumn);
 
-		// 開始セルから終了セルまでの矩形範囲を取得する。
 		templateState.selectedCells = Array.from(
 			templateState.grid.querySelectorAll(".template-cell")
 		).filter(target => {
-
 			const row = Number(target.dataset.row);
 			const column = Number(target.dataset.column);
 
-			return row >= minRow &&
-				row <= maxRow &&
-				column >= minColumn &&
-				column <= maxColumn;
+			return row >= minRow
+				&& row <= maxRow
+				&& column >= minColumn
+				&& column <= maxColumn;
 		});
 
-		// 次の選択に備えて開始セルをリセットする。
 		selectionStartCell = null;
 	}
 
-	// 選択状態を画面に反映する。
 	templateState.selectedCells.forEach(selected => {
 		selected.classList.add("selected");
 	});
 
-	// 最後にクリックしたセルを編集対象にする。
-	templateState.selectedCell = cell;
+	if (isTouchInput && !templateState.selectedCells.includes(cell)) {
+		templateState.selectedCell =
+			templateState.selectedCells[
+			templateState.selectedCells.length - 1
+			] ?? null;
+	} else {
+		templateState.selectedCell = cell;
+	}
 
-	// 選択セルの装飾値をツールバーへ反映する。
 	restoreCellStyle(templateState.selectedCell);
-
-	// 選択セルが属する行高・列幅をツールバーへ反映する。
 	restoreSelectedCellSize(templateState.selectedCell);
-
-	// 選択セルの種類と内容を編集欄へ反映する。
 	restoreSelectedCellContent(templateState.selectedCell);
 }
