@@ -12,9 +12,6 @@ import { templateState } from "./template_state.js";
 
 import { restoreCellStyle } from "../facade/template_cell_style_facade.js";
 
-// 矩形選択の開始セルを管理する。
-let selectionStartCell = null;
-
 /**
  * 選択セルが属する行高・列幅をツールバーへ反映する。
  */
@@ -118,84 +115,35 @@ function restoreSelectedCellContent(cell) {
 }
 
 /**
- * セル選択を切り替える。
- *
- * 1回目のクリックで開始セルを指定し、
- * 2回目のクリックで終了セルを指定して矩形選択する。
- *
- * 3回目以降は新しい矩形選択を開始する。
+ * セルを個別に選択・解除する。
  *
  * @param {HTMLElement} cell 選択対象セル
  */
-export function selectCell(cell, event = null) {
+export function selectCell(cell) {
 
 	if (!cell || !templateState.grid) {
 		return;
 	}
 
-	const isTouchInput = event?.pointerType === "touch"
-		|| (event?.pointerType == null
-			&& navigator.maxTouchPoints > 0
-			&& event?.detail > 0);
+	const selectedIndex = templateState.selectedCells.indexOf(cell);
 
-	// 既存の選択装飾を解除する。
-	templateState.grid
-		.querySelectorAll(".template-cell.selected")
-		.forEach(selected => selected.classList.remove("selected"));
+	if (selectedIndex >= 0) {
+		templateState.selectedCells =
+			templateState.selectedCells.filter(selected => selected !== cell);
+		cell.classList.remove("selected");
 
-	if (isTouchInput) {
-		selectionStartCell = null;
-
-		const selectedIndex = templateState.selectedCells.indexOf(cell);
-
-		if (selectedIndex >= 0) {
-			templateState.selectedCells =
-				templateState.selectedCells.filter(selected => selected !== cell);
-		} else {
-			templateState.selectedCells = [
-				...templateState.selectedCells,
-				cell
-			];
+		if (templateState.selectedCell === cell) {
+			templateState.selectedCell =
+				templateState.selectedCells[
+				templateState.selectedCells.length - 1
+				] ?? null;
 		}
-	} else if (!selectionStartCell) {
-		selectionStartCell = cell;
-		templateState.selectedCells = [cell];
 	} else {
-		const startRow = Number(selectionStartCell.dataset.row);
-		const startColumn = Number(selectionStartCell.dataset.column);
-		const endRow = Number(cell.dataset.row);
-		const endColumn = Number(cell.dataset.column);
-
-		const minRow = Math.min(startRow, endRow);
-		const maxRow = Math.max(startRow, endRow);
-		const minColumn = Math.min(startColumn, endColumn);
-		const maxColumn = Math.max(startColumn, endColumn);
-
-		templateState.selectedCells = Array.from(
-			templateState.grid.querySelectorAll(".template-cell")
-		).filter(target => {
-			const row = Number(target.dataset.row);
-			const column = Number(target.dataset.column);
-
-			return row >= minRow
-				&& row <= maxRow
-				&& column >= minColumn
-				&& column <= maxColumn;
-		});
-
-		selectionStartCell = null;
-	}
-
-	templateState.selectedCells.forEach(selected => {
-		selected.classList.add("selected");
-	});
-
-	if (isTouchInput && !templateState.selectedCells.includes(cell)) {
-		templateState.selectedCell =
-			templateState.selectedCells[
-			templateState.selectedCells.length - 1
-			] ?? null;
-	} else {
+		templateState.selectedCells = [
+			...templateState.selectedCells,
+			cell
+		];
+		cell.classList.add("selected");
 		templateState.selectedCell = cell;
 	}
 
