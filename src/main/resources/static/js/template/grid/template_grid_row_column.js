@@ -11,25 +11,33 @@ import { templateState } from "../template_state.js";
 import { callLayoutApi } from "../template_api.js";
 
 /**
- * 選択セルの下に行を挿入する。未選択時は末尾に追加する。
+ * 選択範囲の下に行を挿入する。
  */
 export async function addRow() {
-	const selectedCell = templateState.selectedCell;
-	const rowNumber = selectedCell
-		? Number(selectedCell.dataset.row)
-		+ Number(selectedCell.dataset.rowSpan ?? 1)
-		+ 1
-		: templateState.rowCount + 1;
+    const selectedCells = templateState.selectedCells;
 
-	try {
-		await callLayoutApi(
-			"/template/api/layout/row/insert",
-			{ rowNumber },
-			true
-		);
-	} catch (error) {
-		alert(error.message);
-	}
+    if (!selectedCells.length) {
+        alert("行を追加する位置のセルを選択してください。");
+        return;
+    }
+
+    const bottomRow = Math.max(
+        ...selectedCells.map(cell =>
+            Number(cell.dataset.row)
+            + Number(cell.dataset.rowSpan ?? 1)
+        )
+    );
+    const rowNumber = bottomRow + 1;
+
+    try {
+        await callLayoutApi(
+            "/template/api/layout/row/insert",
+            { rowNumber },
+            true
+        );
+    } catch (error) {
+        alert(error.message);
+    }
 }
 
 /**

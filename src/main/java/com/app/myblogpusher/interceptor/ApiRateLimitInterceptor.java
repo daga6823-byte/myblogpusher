@@ -32,9 +32,9 @@ import jakarta.servlet.http.HttpServletResponse;
 @Component
 public class ApiRateLimitInterceptor implements HandlerInterceptor {
 
-	private static final long SECOND_LIMIT_MILLIS = 1_000L;
+	private static final long MIN_REQUEST_INTERVAL_MILLIS = 250L;
 	private static final long MINUTE_LIMIT_MILLIS = 60_000L;
-	private static final int MAX_REQUESTS_PER_MINUTE = 60;
+	private static final int MAX_REQUESTS_PER_MINUTE = 120;
 
 	/**
 	 * レート制限を適用しないエンドポイント
@@ -222,11 +222,11 @@ public class ApiRateLimitInterceptor implements HandlerInterceptor {
 		}
 
 		/**
-		 * 直近1秒以内のリクエスト、または直近60秒の上限を確認する。
+		 * 最小リクエスト間隔未満のリクエスト、または直近60秒の上限を確認する。
 		 */
 		private boolean isRateLimitExceeded(long now) {
 			if (!requestTimes.isEmpty()
-					&& now - requestTimes.peekLast() < SECOND_LIMIT_MILLIS) {
+					&& now - requestTimes.peekLast() < MIN_REQUEST_INTERVAL_MILLIS) {
 				return true;
 			}
 
