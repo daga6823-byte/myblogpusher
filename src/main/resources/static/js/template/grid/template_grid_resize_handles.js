@@ -28,17 +28,16 @@ export function createGridResizeHandles() {
 	const rowGrids = [
 		...grid.querySelectorAll(":scope > .template-grid-row")
 	];
+	const gridRect = grid.getBoundingClientRect();
 
 	// 各行の列境界にハンドルを配置する。
 	rowGrids.forEach(rowGrid => {
 		const rowNumber = Number(rowGrid.dataset.rowNumber);
 		const sizes = getGridTrackSizes(rowNumber);
 		const rowRect = rowGrid.getBoundingClientRect();
-		const gridRect = grid.getBoundingClientRect();
 
 		const leftOffset =
 			rowRect.left - gridRect.left + grid.scrollLeft;
-
 		const topOffset =
 			rowRect.top - gridRect.top + grid.scrollTop;
 
@@ -47,9 +46,7 @@ export function createGridResizeHandles() {
 		sizes.columns.forEach((width, index) => {
 			position += width;
 
-			const isLast = index === sizes.columns.length - 1;
-
-			if (!isLast) {
+			if (index < sizes.columns.length - 1) {
 				createResizeHandle(
 					"column",
 					index,
@@ -88,49 +85,51 @@ export function createGridResizeHandles() {
 		}
 	});
 
-	// 行境界のハンドルは親グリッドに配置する。
-	const sizes = getGridTrackSizes();
-	const leftOffset = grid.scrollLeft;
+	// 行境界のハンドルは、実際の行グリッドの位置に配置する。
+	const rowHandleLeft = grid.scrollLeft;
 
-	let topOffset =
-		(parseFloat(getComputedStyle(grid).paddingTop) || 0);
-
-	sizes.rows.forEach((height, index) => {
-		topOffset += height;
-
-		const isLast = index === sizes.rows.length - 1;
-
-		if (!isLast) {
-			createResizeHandle(
-				"row",
-				index,
-				null,
-				null,
-				leftOffset,
-				topOffset,
-				0
-			);
+	rowGrids.forEach((rowGrid, index) => {
+		if (index >= rowGrids.length - 1) {
+			return;
 		}
+
+		const rowRect = rowGrid.getBoundingClientRect();
+		const topOffset =
+			rowRect.bottom - gridRect.top + grid.scrollTop;
+
+		createResizeHandle(
+			"row",
+			index,
+			null,
+			null,
+			rowHandleLeft,
+			topOffset,
+			0
+		);
 	});
 
-	if (sizes.rows.length > 0) {
+	if (rowGrids.length > 0) {
+		const firstRowRect = rowGrids[0].getBoundingClientRect();
+		const lastRowRect =
+			rowGrids[rowGrids.length - 1].getBoundingClientRect();
+
 		createResizeHandle(
 			"row",
 			0,
 			"start",
 			null,
-			leftOffset,
-			parseFloat(getComputedStyle(grid).paddingTop) || 0,
+			rowHandleLeft,
+			firstRowRect.top - gridRect.top + grid.scrollTop,
 			0
 		);
 
 		createResizeHandle(
 			"row",
-			sizes.rows.length - 1,
+			rowGrids.length - 1,
 			"end",
 			null,
-			leftOffset,
-			topOffset,
+			rowHandleLeft,
+			lastRowRect.bottom - gridRect.top + grid.scrollTop,
 			0
 		);
 	}
@@ -234,29 +233,34 @@ export function updateGridResizeHandlePositions() {
 		handle.style.height = `${rowRect.height}px`;
 	});
 
-	const rowSizes = getGridTrackSizes().rows;
-
-	let top = parseFloat(getComputedStyle(grid).paddingTop) || 0;
+	const rowGrids = [
+		...grid.querySelectorAll(":scope > .template-grid-row")
+	];
 
 	grid.querySelectorAll(".row-resize-handle").forEach(handle => {
 		const index = Number(handle.dataset.resizeIndex);
 		const edge = handle.dataset.resizeEdge || null;
 
-		if (edge === "start") {
-			top = parseFloat(getComputedStyle(grid).paddingTop) || 0;
-		} else if (edge === "end") {
-			top = (parseFloat(getComputedStyle(grid).paddingTop) || 0)
-				+ rowSizes.reduce((total, height) => total + height, 0);
-		} else {
-			top = (parseFloat(getComputedStyle(grid).paddingTop) || 0)
-				+ rowSizes.slice(0, index + 1)
-					.reduce((total, height) => total + height, 0);
+		const rowGrid = edge === "start"
+			? rowGrids[0]
+			: edge === "end"
+				? rowGrids[rowGrids.length - 1]
+				: rowGrids[index];
+
+		if (!rowGrid) {
+			return;
 		}
 
+		const rowRect = rowGrid.getBoundingClientRect();
+		const boundary = edge === "start"
+			? rowRect.top
+			: rowRect.bottom;
+
+		const top =
+			boundary - gridRect.top + grid.scrollTop;
+
 		handle.style.left = `${grid.scrollLeft}px`;
-
 		handle.style.top = `${top - 5}px`;
-
 		handle.style.width = `${grid.offsetWidth}px`;
 	});
 }
