@@ -14,20 +14,17 @@ import { callLayoutApi } from "../template_api.js";
  * 選択範囲の下に行を挿入する。
  */
 export async function addRow() {
-	const selectedCells = templateState.selectedCells;
+	const selectedCell = templateState.selectedCell;
 
-	if (!selectedCells.length) {
+	if (!selectedCell) {
 		alert("行を追加する位置のセルを選択してください。");
 		return;
 	}
 
-	const bottomRow = Math.max(
-		...selectedCells.map(cell =>
-			Number(cell.dataset.row)
-			+ Number(cell.dataset.rowSpan ?? 1)
-		)
-	);
-	const rowNumber = bottomRow + 1;
+	const rowNumber =
+		Number(selectedCell.dataset.row)
+		+ Number(selectedCell.dataset.rowSpan ?? 1)
+		+ 1;
 
 	try {
 		await callLayoutApi(
@@ -71,14 +68,13 @@ export async function addColumn() {
  */
 export async function deleteRow() {
 	const selectedCell = templateState.selectedCell;
-	const selectedRowValue =
-		document.getElementById("rowNumberSelector")?.value;
 
-	const rowNumber = selectedRowValue
-		? Number(selectedRowValue)
-		: selectedCell
-			? Number(selectedCell.dataset.row) + 1
-			: null;
+	if (!selectedCell) {
+		alert("削除する行のセルを選択してください。");
+		return;
+	}
+
+	const rowNumber = Number(selectedCell.dataset.row) + 1;
 
 	if (!Number.isInteger(rowNumber) || rowNumber < 1) {
 		alert("削除する行を選択してください。");

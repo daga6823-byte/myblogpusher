@@ -101,9 +101,9 @@ function applyTextStrokeShadow(cell) {
  * 指定した装飾項目だけを選択セルへ保存する。
  */
 export async function saveCellStyle(property, value) {
-	const cells = templateState.selectedCells;
+	const cell = templateState.selectedCell;
 
-	if (!cells.length) {
+	if (!cell) {
 		alert("装飾するセルを選択してください。");
 		return;
 	}
@@ -129,23 +129,21 @@ export async function saveCellStyle(property, value) {
 	}
 
 	try {
-		for (const cell of cells) {
-			if (!cell.dataset.cellId) {
-				throw new Error(
-					"未登録のセルが選択されています。先にセルを登録してください。"
-				);
-			}
-
-			await callLayoutApi(
-				"/template/api/layout/cell/save",
-				{
-					cellId: cell.dataset.cellId,
-					...params
-				}
+		if (!cell.dataset.cellId) {
+			throw new Error(
+				"未登録のセルが選択されています。先にセルを登録してください。"
 			);
 		}
 
-		cells.forEach(cell => applyStyleToCell(cell, property, value));
+		await callLayoutApi(
+			"/template/api/layout/cell/save",
+			{
+				cellId: cell.dataset.cellId,
+				...params
+			}
+		);
+
+		applyStyleToCell(cell, property, value);
 	} catch (error) {
 		alert(error.message);
 	}

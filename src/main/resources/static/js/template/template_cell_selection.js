@@ -115,47 +115,73 @@ function restoreSelectedCellContent(cell) {
 }
 
 /**
- * セルを個別に選択・解除する。
+ * セルを選択する。
+ * 複数選択モードでは選択・解除を切り替える。
  *
  * @param {HTMLElement} cell 選択対象セル
  */
 export function selectCell(cell) {
-
 	if (!cell || !templateState.grid) {
 		return;
 	}
 
-	const rowNumberSelector =
-		document.getElementById("rowNumberSelector");
+	const multiSelectMode =
+		document.getElementById("multiCellSelectionMode")?.checked ?? false;
 
-	if (rowNumberSelector) {
-		rowNumberSelector.value =
-			String(Number(cell.dataset.row) + 1);
-	}
+	if (!multiSelectMode) {
+		templateState.selectedCells.forEach(selected => {
+			if (selected !== cell) {
+				selected.classList.remove("selected");
+			}
+		});
 
-	const selectedIndex = templateState.selectedCells.indexOf(cell);
-
-	if (selectedIndex >= 0) {
-		templateState.selectedCells =
-			templateState.selectedCells.filter(selected => selected !== cell);
-		cell.classList.remove("selected");
-
-		if (templateState.selectedCell === cell) {
-			templateState.selectedCell =
-				templateState.selectedCells[
-				templateState.selectedCells.length - 1
-				] ?? null;
-		}
-	} else {
-		templateState.selectedCells = [
-			...templateState.selectedCells,
-			cell
-		];
-		cell.classList.add("selected");
+		templateState.selectedCells = [cell];
 		templateState.selectedCell = cell;
+		cell.classList.add("selected");
+	} else {
+		const selectedIndex = templateState.selectedCells.indexOf(cell);
+
+		if (selectedIndex >= 0) {
+			templateState.selectedCells =
+				templateState.selectedCells.filter(selected => selected !== cell);
+			cell.classList.remove("selected");
+
+			if (templateState.selectedCell === cell) {
+				templateState.selectedCell =
+					templateState.selectedCells[
+					templateState.selectedCells.length - 1
+					] ?? null;
+			}
+		} else {
+			templateState.selectedCells = [
+				...templateState.selectedCells,
+				cell
+			];
+			templateState.selectedCell = cell;
+			cell.classList.add("selected");
+		}
 	}
 
 	restoreCellStyle(templateState.selectedCell);
 	restoreSelectedCellSize(templateState.selectedCell);
 	restoreSelectedCellContent(templateState.selectedCell);
 }
+
+document.getElementById("multiCellSelectionMode")
+	?.addEventListener("change", event => {
+		const checkbox = event.currentTarget;
+
+		if (checkbox.checked) {
+			return;
+		}
+
+		const selectedCell = templateState.selectedCell;
+
+		templateState.selectedCells.forEach(cell => {
+			if (cell !== selectedCell) {
+				cell.classList.remove("selected");
+			}
+		});
+
+		templateState.selectedCells = selectedCell ? [selectedCell] : [];
+	});

@@ -39,22 +39,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
 	restoreGrid();
 
-	const rowNumberSelector =
-		document.getElementById("rowNumberSelector");
-
-	if (rowNumberSelector) {
-		const rows = JSON.parse(
-			grid.dataset.rowsJson || grid.dataset.rows || "[]"
-		);
-
-		rows.forEach(row => {
-			const option = document.createElement("option");
-			option.value = String(row.rowNumber);
-			option.textContent = `${row.rowNumber}行目`;
-			rowNumberSelector.appendChild(option);
-		});
-	}
-
 	window.addEventListener(
 		"resize",
 		updateGridResizeHandlePositions

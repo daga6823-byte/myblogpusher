@@ -8,11 +8,6 @@
 
 		<button type="button" id="addRowButton">行を追加</button>
 
-		<label for="rowNumberSelector">削除対象の行</label>
-		<select id="rowNumberSelector">
-			<option value="">行を選択</option>
-		</select>
-
 		<button type="button" id="deleteRowButton">選択行を削除</button>
 
 		<button type="button" id="addColumnButton">列を追加</button>
@@ -86,8 +81,13 @@
 	<!-- セル結合 -->
 	<div class="toolbar-group">
 
+		<label for="multiCellSelectionMode">
+			<input type="checkbox" id="multiCellSelectionMode">
+			セルを複数選択
+		</label>
+
 		<p class="cell-selection-help">
-			結合するセルをクリック／タップして選択してください。再度クリック／タップすると解除できます。
+			複数セルを結合するときは「セルを複数選択」にチェックを入れてください。
 			選択セルは青く表示され、隙間のない矩形範囲のみ結合できます。
 		</p>
 
