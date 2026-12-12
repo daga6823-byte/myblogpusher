@@ -125,6 +125,14 @@ export function selectCell(cell) {
 		return;
 	}
 
+	const rowNumberSelector =
+		document.getElementById("rowNumberSelector");
+
+	if (rowNumberSelector) {
+		rowNumberSelector.value =
+			String(Number(cell.dataset.row) + 1);
+	}
+
 	const selectedIndex = templateState.selectedCells.indexOf(cell);
 
 	if (selectedIndex >= 0) {

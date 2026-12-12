@@ -100,6 +100,14 @@ export function startGridResize(event, onSizeChanged) {
 		? null
 		: originalFirstSize + originalSecondSize;
 
+	if (
+		!isOuter
+		&& (!Number.isFinite(totalSize) || totalSize <= 0)
+	) {
+		alert("隣接する行の合計高さが0のため、リサイズできません。");
+		return;
+	}
+
 	const startPosition = type === "column"
 		? event.clientX
 		: event.clientY;
@@ -129,10 +137,12 @@ export function startGridResize(event, onSizeChanged) {
 			return;
 		}
 
+		const minimumSize = Math.min(20, totalSize / 2);
+
 		newFirstSize = Math.max(
-			20,
+			minimumSize,
 			Math.min(
-				totalSize - 20,
+				totalSize - minimumSize,
 				originalFirstSize + difference
 			)
 		);
